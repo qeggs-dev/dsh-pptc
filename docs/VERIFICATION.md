@@ -72,3 +72,9 @@ run_server({
 - `run_server`（`setInterval` 写日志）→ `job_list` 看到 `pptc-server` running，`read` log_path 含 tick → `stop_server` 后 `job_list` 为空 PASS。首轮重启前的失败（Electron-as-Node 在 PowerShell 下不等待）已在改 `Out-File` 管道修复并复测。
 - 页面 `__DSH_BOOT__.entries` 出现 `@qeggs-dev/dsh-pptc`（client anchor 生效）。在新 PTC 会话 UI 中 3 个 `.pptc-tv` 专用行均渲染：折叠文本分别为「运行模块 / 运行服务器 / 停止服务器」+ description +别名/server chip + `×1` 计数；折叠时 `[data-subcalls]` 的 `offsetWidth/offsetHeight` 为 0（隐藏），点击后 `data-pptc-open=true`，出现 `.pptc-meta`、带行号的 `.pptc-code-card`、`.pptc-copy`、`.pptc-io-card` 且子调用恢复可见。
 - `run_server` 展开文本含 server_id / job_id / log_path / script_path，2 个 `.pptc-link`；点击 log link 后右侧 document 预览打开并显示约 20 次 `pptc tick after ui restart`。
+
+### 2026-12-17 用户反馈后的修复
+
+- 新增 `tokenizeCode` 语法高亮（`pptc-tok-*` → `--shiki-token-*`）与 `sharedSubCallActivity` 活动标题（`glob`/`grep` → 「查找文件」等）。
+- `node --test --test-isolation=none "tests/*.test.mjs"` → **47/47 通过**。新增 3 项客户端测试分别覆盖：共享子工具活动的折叠标题（单个 / 多个 / 混合 / 未知）、展开后 keyword/string/comment/number/function/punctuation token span 与 shiki CSS、跨行块注释/模板字符串的文本保真。
+- 已提交并推送 `27cd089`（0.1.1）。**实机页面复验尚待重载**：`ui_restart` 的审批卡在 15 秒内超时（两次），`get_access_token` 审批也超时，所以页面仍运行旧 client.js。待批准重载/刷新后确认：`.pptc-tok-*` 有实际颜色，`run_module` 调 `tools.glob` 后标题为「查找文件」且展开后子工具行可见。
