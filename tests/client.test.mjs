@@ -132,13 +132,15 @@ test('run_module starts collapsed: title, description, subcall count and alias c
     call: { name: 'run_module', argsRaw: JSON.stringify(args) },
     content: [{ type: 'text', text: 'Purpose: Load path for UI test\nb' }],
     meta: { module: 'node:path', alias: 'path' },
-    subCalls: [{ callId: 'c2' }, { callId: 'c3' }],
+    subCalls: [{ callId: 'c2', name: 'glob' }, { callId: 'c3', name: 'glob' }],
   })
   let toggles = 0
   const props = commonProps({ block: b, useDisclosure: () => ({ expanded: false, toggle() { toggles++ } }) })
   const tree = render(react, mod.__test.PptcToolView, props)
   const text = textOf(tree)
-  assert.match(text, /titleRunModule/)
+  assert.match(text, /activity.search/)
+  assert.equal(text.includes('titleRunModule'), false)
+  assert.equal(tree.props['data-activity'], 'search')
   assert.match(text, /Load path for UI test/)
   assert.match(text, /×2/)
   assert.match(text, /path/)
@@ -150,6 +152,32 @@ test('run_module starts collapsed: title, description, subcall count and alias c
   assert.equal(toggles, 1)
   heads[0].props.onKeyDown({ key: 'Enter', preventDefault() { toggles += 10 } })
   assert.equal(toggles, 12)
+})
+
+test('run_module header names the sub-tool activity once a tool is called (official program-call wording)', () => {
+  const { mod, react } = loadClient()
+  const make = (subCalls) => block({
+    call: { name: 'run_module', argsRaw: JSON.stringify({ module: 'node:path', description: 'Load path and call a tool', code: 'await tools.glob({pattern:"*.js"})' }) },
+    subCalls,
+  })
+  const one = render(react, mod.__test.PptcToolView, commonProps({ block: make([{ callId: 'c2', name: 'glob' }]) }))
+  assert.equal(one.props['data-activity'], 'search')
+  assert.match(textOf(one), /activity.search/)
+  assert.equal(textOf(one).includes('×1'), false)
+
+  const two = render(react, mod.__test.PptcToolView, commonProps({ block: make([{ callId: 'c2', name: 'glob' }, { callId: 'c3', name: 'grep' }]) }))
+  assert.match(textOf(two), /activity.search/)
+  assert.match(textOf(two), /×2/)
+
+  const mixed = render(react, mod.__test.PptcToolView, commonProps({ block: make([{ callId: 'c2', name: 'glob' }, { callId: 'c3', name: 'read' }]) }))
+  assert.equal(mixed.props['data-activity'], undefined)
+  assert.match(textOf(mixed), /titleToolCall/)
+  assert.match(textOf(mixed), /×2/)
+
+  assert.equal(mod.__test.sharedSubCallActivity([{ name: 'glob' }, { name: 'grep' }]), 'search')
+  assert.equal(mod.__test.sharedSubCallActivity([{ name: 'glob' }, { name: 'read' }]), undefined)
+  assert.equal(mod.__test.sharedSubCallActivity([{ name: 'custom_tool' }]), undefined)
+  assert.equal(mod.__test.toolActivity('subagent_research'), 'agents')
 })
 
 test('run_module expanded view shows module metadata, code block and output', () => {
@@ -171,6 +199,42 @@ test('run_module expanded view shows module metadata, code block and output', ()
   assert.match(text, /2/)
   assert.ok(findAll(tree, n => n.props?.className === 'pptc-code-card').length === 1)
   assert.ok(findAll(tree, n => n.props?.className === 'pptc-copy').length === 1)
+})
+
+test('expanded code block renders syntax-highlighted spans (keywords, strings, comments, numbers, functions)', () => {
+  const { mod, react } = loadClient()
+  const code = "// heading\nconst answer = 42\nconst text = 'hi'\ninspect(text)\n/* done */"
+  const b = block({
+    call: { name: 'run_module', argsRaw: JSON.stringify({ module: 'node:path', description: 'Highlighted code', code }) },
+    meta: { module: 'node:path', alias: 'path' },
+  })
+  const tree = render(react, mod.__test.PptcToolView, commonProps({ block: b, useDisclosure: () => ({ expanded: true, toggle() {} }) }))
+  const tokens = findAll(tree, n => typeof n.props?.className === 'string' && n.props.className.startsWith('pptc-tok-'))
+  const token = kind => tokens.filter(n => n.props.className === 'pptc-tok-' + kind).map(n => textOf(n))
+  assert.ok(token('keyword').includes('const'))
+  assert.ok(token('number').includes('42'))
+  assert.ok(token('string').includes("'hi'"))
+  assert.ok(token('comment').some(t => t.includes('// heading')))
+  assert.ok(token('comment').some(t => t.includes('/* done */')))
+  assert.ok(token('function').includes('inspect'))
+  assert.ok(token('punctuation').includes('='))
+  assert.ok(mod.__test.CSS.includes('.pptc-tok-keyword{color:var(--shiki-token-keyword)}'))
+  assert.ok(mod.__test.CSS.includes('.pptc-tok-string{color:var(--shiki-token-string)}'))
+  assert.ok(mod.__test.CSS.includes('.pptc-tok-comment{color:var(--shiki-token-comment)'))
+})
+
+test('tokenizeCode preserves source text exactly across multiline comments and template literals', () => {
+  const { mod } = loadClient()
+  const code = "const tpl = `line one\nline two ${x}`\n/* block\nend */ const after = true"
+  const lines = mod.__test.tokenizeCode(code)
+  assert.equal(lines.length, 4)
+  assert.equal(lines.map(line => line.map(t => t.text).join('')).join('\n'), code)
+  assert.ok(lines[0].some(t => t.kind === 'keyword' && t.text === 'const'))
+  assert.ok(lines[1].some(t => t.kind === 'string' && t.text.includes('line two')))
+  assert.ok(lines[2].every(t => t.kind === 'comment'))
+  assert.ok(lines[3].some(t => t.kind === 'comment' && t.text.includes('end */')))
+  assert.ok(lines[3].some(t => t.kind === 'keyword' && t.text === 'const'))
+  assert.ok(lines[3].some(t => t.kind === 'constant' && t.text === 'true'))
 })
 
 test('run_server expanded view exposes server metadata and open-log action', () => {

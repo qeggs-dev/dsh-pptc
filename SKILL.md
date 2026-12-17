@@ -11,7 +11,7 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
 - `run_server`：把一段长驻 Node ESM 程序作为后台任务启动，日志追加到工作区 `<cwd>/.dsh-pptc/logs/<server_id>.log`，不直接返回日志。
 - `stop_server`：停止服务器，等待进程结束并用 `ctx.jobs.remove` 回收后台任务。
 
-本 skill 包结构：`SKILL.md`、`references/`、`plugin/dsh-pptc-0.1.0.tgz`。
+本 skill 包结构：`SKILL.md`、`references/`、`plugin/dsh-pptc-0.1.1.tgz`。
 
 ## 要求
 
@@ -22,7 +22,7 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
 ## 安装
 
 1. 从 GitHub 安装：`plugin_manager` → `action: install_bundle` → `target: github:qeggs-dev/dsh-pptc`。
-2. 或离线安装：用 `plugin_manager` 的 `install_bundle`，`target` 指向本 skill 包内 `plugin/dsh-pptc-0.1.0.tgz` 的绝对路径；也可在 **Plugins → Add plugin** 里选择该 tgz（或解压出来的 `dsh-pptc` 源目录）。安装包会解压到 profile，由 DSH 安装它的依赖并把它加入 bundle 列表。
+2. 或离线安装：用 `plugin_manager` 的 `install_bundle`，`target` 指向本 skill 包内 `plugin/dsh-pptc-0.1.1.tgz` 的绝对路径；也可在 **Plugins → Add plugin** 里选择该 tgz（或解压出来的 `dsh-pptc` 源目录）。安装包会解压到 profile，由 DSH 安装它的依赖并把它加入 bundle 列表。
 3. 等返回 `application: applied`。确认没有别的 bundle 在更后层覆盖 `preset-ptc`。
 4. **新开一个 PTC 会话**（已存在的 PTC 会话保持旧修订）。
 
@@ -34,7 +34,7 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
    node --test --test-isolation=none "tests/*.test.mjs"
    ```
 
-   预期 44 项全绿。
+   预期 47 项全绿。
 
 2. 在新 PTC 会话中直接调用以下三个工具（它们应和 `run_code` 同时出现在模型可见的工具 schema 中）：
 

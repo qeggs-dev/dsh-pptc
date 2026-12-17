@@ -44,6 +44,24 @@ window.__ModuleLoader__.load({
         openFileHint: '在文件预览中打开',
         inspectAction: '查看调用轨迹',
         subcallsHint: '子调用',
+        titleToolCall: '工具调用',
+        'activity.read': '读取文件',
+        'activity.search': '查找文件',
+        'activity.edit': '编辑文件',
+        'activity.commands': '运行命令',
+        'activity.web': '联网',
+        'activity.agents': '子智能体',
+        'activity.plan': '计划',
+        'activity.questions': '提问',
+        'activity.tasks': '管理任务',
+        'activity.sessions': '读取会话',
+        'activity.computer': '操作电脑',
+        'activity.browser': '操作浏览器',
+        'activity.messages': '消息',
+        'activity.skills': '加载技能',
+        'activity.deliverables': '交付文件',
+        'activity.plugins': '管理插件',
+        'activity.workflows': '工作流',
       },
       en: {
         titleRunModule: 'Run module',
@@ -66,10 +84,28 @@ window.__ModuleLoader__.load({
         openFileHint: 'Open in the file preview',
         inspectAction: 'Inspect call',
         subcallsHint: 'sub-calls',
+        titleToolCall: 'Tool call',
+        'activity.read': 'Read file',
+        'activity.search': 'Find text',
+        'activity.edit': 'Edit file',
+        'activity.commands': 'Run command',
+        'activity.web': 'Web',
+        'activity.agents': 'Subagent',
+        'activity.plan': 'Plan',
+        'activity.questions': 'Ask question',
+        'activity.tasks': 'Manage tasks',
+        'activity.sessions': 'Read session',
+        'activity.computer': 'Computer use',
+        'activity.browser': 'Browser use',
+        'activity.messages': 'Message',
+        'activity.skills': 'Load skill',
+        'activity.deliverables': 'Present file',
+        'activity.plugins': 'Manage plugin',
+        'activity.workflows': 'Workflow',
       },
     }
 
-    const CSS = "/* dsh-pptc toolviews: host-token-only styles, modelled on ui-tool's ToolRow/DisclosureRow. */\n.pptc-tv{display:flex;flex-direction:column;width:100%;min-width:0}\n.pptc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}\n.pptc-head{display:flex;align-items:center;min-width:0;min-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);transition:color 100ms ease}\n.pptc-head[data-expandable='true']{cursor:pointer}\n.pptc-head[data-expandable='true']:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px;border-radius:6px}\n@media (hover:hover){.pptc-head[data-expandable='true']:hover{color:var(--dsw-alias-label-secondary)}}\n.pptc-leading{flex:none;display:inline-flex;align-items:center;justify-content:center;width:calc(16px + var(--dsh-content-font-delta,0px));height:calc(16px + var(--dsh-content-font-delta,0px));margin-right:6px;color:inherit}\n.pptc-leading svg{width:calc(14px + var(--dsh-content-font-delta,0px));height:calc(14px + var(--dsh-content-font-delta,0px));display:block}\n.pptc-title{flex:none;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(24px + var(--dsh-content-font-delta,0px));font-weight:400;color:inherit}\n.pptc-sep{flex:none;width:2px;height:2px;border-radius:1px;margin:0 8px;background:var(--dsw-alias-label-caption)}\n.pptc-summary{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(24px + var(--dsh-content-font-delta,0px))}\n.pptc-summary[data-state='error']{color:var(--dsw-alias-state-error-primary)}\n.pptc-summary[data-state='stopped']{color:var(--dsw-alias-state-warn-label)}\n.pptc-count{flex:none;margin-left:6px;font-size:var(--dsh-content-font-size-secondary,13px);color:var(--dsw-alias-label-caption)}\n.pptc-chip{flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-markdown-code-block-banner);font:var(--dsw-font-markdown-code-block-small);color:var(--dsw-alias-label-secondary)}\n.pptc-body{display:flex;flex-direction:column;gap:4px;min-width:0;margin:4px 0 4px 4px}\n.pptc-code-card{border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-markdown-code-block);overflow:hidden}\n.pptc-code-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 12px;border-bottom:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-markdown-code-block-banner);font-size:11px;font-weight:500;line-height:16px;letter-spacing:.04em;color:var(--dsw-alias-label-caption);text-transform:uppercase}\n.pptc-copy{flex:none;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:16px;letter-spacing:0;text-transform:none;cursor:pointer}\n.pptc-copy:hover{background:var(--dsw-alias-interactive-bg-hover)}\n.pptc-copy:focus-visible,.pptc-link:focus-visible,.pptc-inspect:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}\n.pptc-code-body{margin:0;max-height:260px;overflow:auto;padding:8px 0;font:var(--dsw-font-markdown-code-block-small);color:var(--dsw-alias-label-secondary);tab-size:2}\n.pptc-code-body code{display:block;min-width:max-content}\n.pptc-code-line{display:flex;min-width:max-content}\n.pptc-ln{flex:none;width:3em;padding-right:12px;text-align:right;color:var(--dsw-alias-label-caption);user-select:none}\n.pptc-code-text{flex:1 1 auto;white-space:pre}\n.pptc-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:baseline;margin:0;padding:8px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-markdown-code-block);font:var(--dsw-font-markdown-code-block-small)}\n.pptc-meta-key{color:var(--dsw-alias-label-caption)}\n.pptc-meta-val{color:var(--dsw-alias-label-secondary);min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}\n.pptc-link{margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}\n.pptc-link:hover{color:var(--dsw-alias-label-primary)}\n.pptc-io-card{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:14px;align-items:baseline;margin:0;padding:12px 16px;max-height:150px;overflow:auto;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-markdown-code-block);font:var(--dsw-font-markdown-code-block-small)}\n.pptc-io-label{position:sticky;top:0;align-self:start;color:var(--dsw-alias-label-caption)}\n.pptc-io-text{margin:0;min-width:0;white-space:pre-wrap;word-break:break-word;color:var(--dsw-alias-label-secondary);font:inherit}\n.pptc-io-text[data-error='true']{color:var(--dsw-alias-state-error-primary)}\n.pptc-empty{color:var(--dsw-alias-label-tertiary);font-size:13px}\n.pptc-inspect{align-self:flex-start;margin:2px 0 0;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer}\n.pptc-inspect:hover{color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover)}\n/* Match the official program-call behaviour: a non-code tool's view outlet is a\n   sibling of the tree's sub-calls wrapper. While our disclosure is collapsed,\n   hide that wrapper; the opened view shows the source/output and the tree's own\n   sub-call rows below (which keep their normal 20/24-and-reveal semantics). */\n[data-chat-call-id] > [data-slot='tool.call.toolview']:has(.pptc-tv[data-pptc-open='false']) ~ div:has(> [data-subcalls]){display:none}\n[data-chat-call-id]:has(> [data-slot='tool.call.toolview'] .pptc-tv[data-pptc-open='false']) > div:has(> [data-subcalls]){display:none}\n"
+    const CSS = "/* dsh-pptc toolviews: host-token-only styles, modelled on ui-tool's ToolRow/DisclosureRow. */\n.pptc-tv{display:flex;flex-direction:column;width:100%;min-width:0}\n.pptc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}\n.pptc-head{display:flex;align-items:center;min-width:0;min-height:calc(24px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-tertiary);transition:color 100ms ease}\n.pptc-head[data-expandable='true']{cursor:pointer}\n.pptc-head[data-expandable='true']:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px;border-radius:6px}\n@media (hover:hover){.pptc-head[data-expandable='true']:hover{color:var(--dsw-alias-label-secondary)}}\n.pptc-leading{flex:none;display:inline-flex;align-items:center;justify-content:center;width:calc(16px + var(--dsh-content-font-delta,0px));height:calc(16px + var(--dsh-content-font-delta,0px));margin-right:6px;color:inherit}\n.pptc-leading svg{width:calc(14px + var(--dsh-content-font-delta,0px));height:calc(14px + var(--dsh-content-font-delta,0px));display:block}\n.pptc-title{flex:none;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(24px + var(--dsh-content-font-delta,0px));font-weight:400;color:inherit}\n.pptc-sep{flex:none;width:2px;height:2px;border-radius:1px;margin:0 8px;background:var(--dsw-alias-label-caption)}\n.pptc-summary{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(24px + var(--dsh-content-font-delta,0px))}\n.pptc-summary[data-state='error']{color:var(--dsw-alias-state-error-primary)}\n.pptc-summary[data-state='stopped']{color:var(--dsw-alias-state-warn-label)}\n.pptc-count{flex:none;margin-left:6px;font-size:var(--dsh-content-font-size-secondary,13px);color:var(--dsw-alias-label-caption)}\n.pptc-chip{flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px;padding:0 6px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-markdown-code-block-banner);font:var(--dsw-font-markdown-code-block-small);color:var(--dsw-alias-label-secondary)}\n.pptc-body{display:flex;flex-direction:column;gap:4px;min-width:0;margin:4px 0 4px 4px}\n.pptc-code-card{border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-markdown-code-block);overflow:hidden}\n.pptc-code-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 12px;border-bottom:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-markdown-code-block-banner);font-size:11px;font-weight:500;line-height:16px;letter-spacing:.04em;color:var(--dsw-alias-label-caption);text-transform:uppercase}\n.pptc-copy{flex:none;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:16px;letter-spacing:0;text-transform:none;cursor:pointer}\n.pptc-copy:hover{background:var(--dsw-alias-interactive-bg-hover)}\n.pptc-copy:focus-visible,.pptc-link:focus-visible,.pptc-inspect:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}\n.pptc-code-body{margin:0;max-height:260px;overflow:auto;padding:8px 0;font:var(--dsw-font-markdown-code-block-small);color:var(--dsw-alias-label-secondary);tab-size:2}\n.pptc-code-body code{display:block;min-width:max-content}\n.pptc-code-line{display:flex;min-width:max-content}\n.pptc-ln{flex:none;width:3em;padding-right:12px;text-align:right;color:var(--dsw-alias-label-caption);user-select:none}\n.pptc-code-text{flex:1 1 auto;white-space:pre}\n.pptc-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:baseline;margin:0;padding:8px 12px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-markdown-code-block);font:var(--dsw-font-markdown-code-block-small)}\n.pptc-meta-key{color:var(--dsw-alias-label-caption)}\n.pptc-meta-val{color:var(--dsw-alias-label-secondary);min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}\n.pptc-link{margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}\n.pptc-link:hover{color:var(--dsw-alias-label-primary)}\n.pptc-io-card{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:14px;align-items:baseline;margin:0;padding:12px 16px;max-height:150px;overflow:auto;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-markdown-code-block);font:var(--dsw-font-markdown-code-block-small)}\n.pptc-io-label{position:sticky;top:0;align-self:start;color:var(--dsw-alias-label-caption)}\n.pptc-io-text{margin:0;min-width:0;white-space:pre-wrap;word-break:break-word;color:var(--dsw-alias-label-secondary);font:inherit}\n.pptc-io-text[data-error='true']{color:var(--dsw-alias-state-error-primary)}\n.pptc-empty{color:var(--dsw-alias-label-tertiary);font-size:13px}\n.pptc-inspect{align-self:flex-start;margin:2px 0 0;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;cursor:pointer}\n.pptc-inspect:hover{color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-interactive-bg-hover)}\n/* Match the official program-call behaviour: a non-code tool's view outlet is a\n   sibling of the tree's sub-calls wrapper. While our disclosure is collapsed,\n   hide that wrapper; the opened view shows the source/output and the tree's own\n   sub-call rows below (which keep their normal 20/24-and-reveal semantics). */\n[data-chat-call-id] > [data-slot='tool.call.toolview']:has(.pptc-tv[data-pptc-open='false']) ~ div:has(> [data-subcalls]){display:none}\n[data-chat-call-id]:has(> [data-slot='tool.call.toolview'] .pptc-tv[data-pptc-open='false']) > div:has(> [data-subcalls]){display:none}\n\n.pptc-tok-keyword{color:var(--shiki-token-keyword)}\n.pptc-tok-string{color:var(--shiki-token-string)}\n.pptc-tok-comment{color:var(--shiki-token-comment);font-style:italic}\n.pptc-tok-number,.pptc-tok-constant{color:var(--shiki-token-constant)}\n.pptc-tok-function{color:var(--shiki-token-function)}\n.pptc-tok-punctuation{color:var(--shiki-token-punctuation)}\n.pptc-tok-parameter{color:var(--shiki-token-parameter)}\n.pptc-tok-string-expression{color:var(--shiki-token-string-expression)}\n.pptc-tok-link{color:var(--shiki-token-link)}\n"
 
     function tx(props, key) {
       try { return typeof props.t === 'function' ? props.t(key) : key } catch { return key }
@@ -195,17 +231,151 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'pptc-meta' }, children)
     }
 
+    const CODE_KEYWORDS = new Set(('abstract any as async await boolean break case catch class const constructor continue debugger declare default delete do else enum export extends finally for from function get if implements import in infer instanceof interface is keyof let module namespace never new number object of package private protected public readonly require return satisfies set static string super switch symbol throw try type typeof unique unknown var void while with yield').split(' '))
+    const CODE_LITERALS = new Set(['true', 'false', 'null', 'undefined', 'NaN', 'Infinity', 'this', 'super'])
+    const CODE_OPERATORS = ['===', '!==', '>>>', '**=', '<<=', '>>=', '&&=', '||=', '??=', '=>', '==', '!=', '<=', '>=', '&&', '||', '??', '?.', '++', '--', '**', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '...']
+
+    function isIdentStart(ch) { return /[A-Za-z_$]/.test(ch) }
+    function isIdentPart(ch) { return /[A-Za-z0-9_$]/.test(ch) }
+
+    /** Tokenize TypeScript/JavaScript into per-line colour runs; no external highlighter is bundled. */
+    function tokenizeCode(code) {
+      const lines = [[]]
+      const append = (kind, text) => {
+        if (text === '') return
+        const parts = text.split('\n')
+        for (let partIndex = 0; partIndex < parts.length; partIndex++) {
+          if (partIndex > 0) lines.push([])
+          let part = parts[partIndex]
+          if (part.endsWith('\r')) part = part.slice(0, -1)
+          if (part === '') continue
+          const line = lines[lines.length - 1]
+          const last = line[line.length - 1]
+          if (last !== undefined && last.kind === kind) last.text += part
+          else line.push({ kind, text: part })
+        }
+      }
+      const n = code.length
+      let i = 0
+      let blockComment = false
+      let template = false
+      while (i < n) {
+        if (blockComment) {
+          const end = code.indexOf('*/', i)
+          if (end === -1) { append('comment', code.slice(i)); break }
+          append('comment', code.slice(i, end + 2))
+          i = end + 2
+          blockComment = false
+          continue
+        }
+        if (template) {
+          let j = i
+          while (j < n) {
+            if (code[j] === '\\') { j += 2; continue }
+            if (code[j] === '`') { j += 1; template = false; break }
+            j += 1
+          }
+          if (j > n) j = n
+          append('string', code.slice(i, j))
+          i = j
+          continue
+        }
+        const ch = code[i]
+        if (ch === '\n') { lines.push([]); i += 1; continue }
+        if (ch === '\r') { i += 1; continue }
+        if (ch === ' ' || ch === '\t') {
+          let j = i + 1
+          while (j < n && (code[j] === ' ' || code[j] === '\t')) j += 1
+          append('plain', code.slice(i, j)); i = j; continue
+        }
+        if (ch === '/' && code[i + 1] === '/') {
+          let j = code.indexOf('\n', i)
+          if (j === -1) j = n
+          append('comment', code.slice(i, j)); i = j; continue
+        }
+        if (ch === '/' && code[i + 1] === '*') {
+          blockComment = true; append('comment', '/*'); i += 2; continue
+        }
+        if (ch === "'" || ch === '"') {
+          let j = i + 1
+          while (j < n && code[j] !== ch && code[j] !== '\n') {
+            if (code[j] === '\\') j += 2
+            else j += 1
+          }
+          if (j < n && code[j] === ch) j += 1
+          if (j > n) j = n
+          append('string', code.slice(i, j)); i = j; continue
+        }
+        if (ch === '`') {
+          template = true; append('string', '`'); i += 1; continue
+        }
+        if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(code[i + 1] || ''))) {
+          const match = /^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d+)?)n?/.exec(code.slice(i))
+          const text = match === null ? ch : match[0]
+          append('number', text); i += text.length; continue
+        }
+        if (isIdentStart(ch)) {
+          let j = i + 1
+          while (j < n && isIdentPart(code[j])) j += 1
+          const word = code.slice(i, j)
+          let kind = 'plain'
+          if (CODE_KEYWORDS.has(word)) kind = 'keyword'
+          else if (CODE_LITERALS.has(word)) kind = 'constant'
+          else {
+            let k = j
+            while (k < n && (code[k] === ' ' || code[k] === '\t')) k += 1
+            if (code[k] === '(') kind = 'function'
+            else if (/^[A-Z]/.test(word)) kind = 'constant'
+          }
+          append(kind, word); i = j; continue
+        }
+        let operator = null
+        for (const candidate of CODE_OPERATORS) {
+          if (code.startsWith(candidate, i)) { operator = candidate; break }
+        }
+        if (operator !== null) { append('punctuation', operator); i += operator.length; continue }
+        if ('{}()[].,;:<>+-*/%=&|!?~^'.includes(ch)) { append('punctuation', ch); i += 1; continue }
+        append('plain', ch); i += 1
+      }
+      return lines
+    }
+
+    const TOOL_ACTIVITIES = {read:'read',read_image:'read',grep:'search',glob:'search',lsp:'search',write:'edit',edit:'edit',apply_patch:'edit',str_replace_editor:'edit',document_render:'edit',document_convert:'edit',document_recalculate:'edit',bash:'commands',pwsh:'commands',exec_command:'commands',write_stdin:'commands',terminal_open:'commands',terminal_read:'commands',terminal_send:'commands',terminal_list:'commands',terminal_signal:'commands',terminal_close:'commands',user_terminal_list:'commands',user_terminal_read:'commands',run_code:'commands',cua_run_code:'commands',web_search:'web',web_fetch:'web',subagent:'agents',list_subagent_models:'agents',list_agents:'agents',send_message:'agents',session_send_message:'agents',wait_agent:'agents',spawn_teammate:'agents',todo_write:'plan',create_goal:'plan',get_goal:'plan',update_goal:'plan',exit_plan_mode:'plan',team_task_create:'plan',team_task_get:'plan',team_task_update:'plan',team_task_list:'plan',timeline_pull:'plan',timeline_read:'plan',timeline_reply:'plan',timeline_tasks:'plan',timeline_tree:'plan',ask_user_question:'questions',request_user_input:'questions',schedule_create:'tasks',schedule_list:'tasks',schedule_view:'tasks',schedule_edit:'tasks',schedule_delete:'tasks',schedule_update:'tasks',job_list:'tasks',job_output:'tasks',job_kill:'tasks',session_search:'sessions',list_workspace:'sessions',cua:'computer',skill:'skills',present:'deliverables',plugin_manager:'plugins',plugin_market:'plugins',cordis_define:'plugins',cordis_run:'plugins',cordis_stop:'plugins',cordis_undefine:'plugins',cordis_inspect:'plugins',cordis_inspect_list:'plugins',cordis_inspect_query:'plugins',cordis_inspect_self:'plugins',cordis_package_inspect:'plugins',cordis_runtime_inspect:'plugins',workflow:'workflows',ralph:'workflows'}
+
+    function toolActivity(toolName) {
+      if (typeof toolName !== 'string' || toolName === '') return undefined
+      if (Object.prototype.hasOwnProperty.call(TOOL_ACTIVITIES, toolName)) return TOOL_ACTIVITIES[toolName]
+      if (toolName.startsWith('subagent_')) return 'agents'
+      return undefined
+    }
+
+    function sharedSubCallActivity(subCalls) {
+      let shared
+      if (!Array.isArray(subCalls)) return undefined
+      for (const subCall of subCalls) {
+        const activity = subCall !== null && typeof subCall === 'object' ? toolActivity(subCall.name) : undefined
+        if (activity === undefined || (shared !== undefined && activity !== shared)) return undefined
+        shared = activity
+      }
+      return shared
+    }
+
     function codeBlock(code, copied, onCopy, props) {
-      const lines = code.split(/\r?\n/)
-      const renderedLines = lines.map((line, index) => h('span', { key: index, className: 'pptc-code-line' },
-        h('span', { className: 'pptc-ln', 'aria-hidden': 'true' }, String(index + 1)),
-        h('span', { className: 'pptc-code-text' }, line === '' ? ' ' : line)))
+      const lines = tokenizeCode(code)
+      const renderedLines = lines.map((tokens, index) => {
+        const text = tokens.length === 0
+          ? ' '
+          : tokens.map((token, tokenIndex) => h('span', { key: tokenIndex, className: 'pptc-tok-' + token.kind }, token.text))
+        return h('span', { key: index, className: 'pptc-code-line' },
+          h('span', { className: 'pptc-ln', 'aria-hidden': 'true' }, String(index + 1)),
+          h('span', { className: 'pptc-code-text' }, text))
+      })
       return h('div', { className: 'pptc-code-card' },
         h('div', { className: 'pptc-code-bar' },
           h('span', null, tx(props, 'codeLabel')),
           h('button', { type: 'button', className: 'pptc-copy', onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); onCopy() } },
             copied ? tx(props, 'copied') : tx(props, 'copyCode'))),
-        h('pre', { className: 'pptc-code-body', tabIndex: 0 }, h('code', null, renderedLines)))
+        h('pre', { className: 'pptc-code-body', tabIndex: 0, 'data-language': 'typescript' }, h('code', null, renderedLines)))
     }
 
     function outputBlock(text, isError, props) {
@@ -233,8 +403,11 @@ window.__ModuleLoader__.load({
       React.useEffect(() => () => { if (timerRef.current !== null) clearTimeout(timerRef.current) }, [])
       const data = dataFromBlock(block)
       const state = data.state
-      const title = tx(props, TITLE_KEYS[props.toolName] || 'titleRunModule')
-      const subCallCount = block !== null && typeof block === 'object' && Array.isArray(block.subCalls) ? block.subCalls.length : 0
+      const subCalls = block !== null && typeof block === 'object' && Array.isArray(block.subCalls) ? block.subCalls : []
+      const subCallCount = subCalls.length
+      const activity = sharedSubCallActivity(subCalls)
+      let title = tx(props, TITLE_KEYS[props.toolName] || 'titleRunModule')
+      if (subCallCount > 0) title = activity === undefined ? tx(props, 'titleToolCall') : tx(props, 'activity.' + activity)
       const errorSummary = state === 'error' && data.output !== null ? firstLine(data.output) : null
       const summary = errorSummary !== null ? errorSummary : data.description
       const hasMeta = data.serverId !== '' || data.jobId !== '' || data.logPath !== '' || data.scriptPath !== ''
@@ -271,7 +444,7 @@ window.__ModuleLoader__.load({
         headChildren.push(h('span', { key: 'sep', className: 'pptc-sep', 'aria-hidden': 'true' }))
         headChildren.push(h('span', { key: 'sum', className: 'pptc-summary', 'data-state': state }, summary))
       }
-      if (subCallCount > 0) {
+      if (subCallCount > 1) {
         headChildren.push(h('span', { key: 'count', className: 'pptc-count', title: tx(props, 'subcallsHint') }, '×' + subCallCount))
       }
       if (badge !== '') headChildren.push(h('span', { key: 'badge', className: 'pptc-chip' }, badge))
@@ -300,13 +473,13 @@ window.__ModuleLoader__.load({
           } }, tx(props, 'inspectAction')))
         }
         if (body.length === 0) body.push(h('div', { key: 'empty', className: 'pptc-empty' }, tx(props, 'preparing')))
-        return h('div', { className: 'pptc-tv', 'data-pptc-view': '1', 'data-tool': props.toolName, 'data-state': state, 'data-pptc-open': 'true' },
+        return h('div', { className: 'pptc-tv', 'data-pptc-view': '1', 'data-tool': props.toolName, 'data-state': state, 'data-pptc-open': 'true', ...(activity === undefined ? {} : { 'data-activity': activity }) },
           stateLabel(state, props) !== null ? h('span', { className: 'pptc-sr' }, stateLabel(state, props)) : null,
           h('div', { className: 'pptc-head', 'data-expandable': 'true', role: 'button', tabIndex: 0, 'aria-expanded': true, onClick: toggle, onKeyDown },
             ...headChildren),
           h('div', { className: 'pptc-body' }, ...body))
       }
-      return h('div', { className: 'pptc-tv', 'data-pptc-view': '1', 'data-tool': props.toolName, 'data-state': state, 'data-pptc-open': 'false' },
+      return h('div', { className: 'pptc-tv', 'data-pptc-view': '1', 'data-tool': props.toolName, 'data-state': state, 'data-pptc-open': 'false', ...(activity === undefined ? {} : { 'data-activity': activity }) },
         stateLabel(state, props) !== null ? h('span', { className: 'pptc-sr' }, stateLabel(state, props)) : null,
         h('div', { className: 'pptc-head', ...(expandable ? { role: 'button', tabIndex: 0, 'aria-expanded': false, onClick: toggle, onKeyDown } : { 'data-expandable': 'false' }) , ...(expandable ? { 'data-expandable': 'true' } : {}) },
           ...headChildren))
@@ -347,6 +520,7 @@ window.__ModuleLoader__.load({
         NS, STYLE_ID, SLOT, TOOL_NAMES, MESSAGES, CSS,
         PptcToolView, StartedPptcToolView, PreparingPptcToolView,
         parseArgs, resultText, stateOf, dataFromBlock, metaOf, toolIcon, installStyles,
+        tokenizeCode, sharedSubCallActivity, toolActivity, TOOL_ACTIVITIES,
       },
     }
   },

@@ -44,7 +44,8 @@
 
 - 「折叠时隐藏子调用」的样式依赖官方 `ToolCallTree` 当前的 DOM：同一 `[data-chat-call-id]` 下，`data-slot="tool.call.toolview"` 的 outlet 与 `div > [data-subcalls]` 是同级兄弟。DSH 改这层结构时该效果可能失效（只是不再隐藏，不影响功能）；届时需要更新 `client.js` 的 `:has()` 选择器并复查。
 - 不接管官方 `run_code` 的 toolview，也不改官方 `classifyTool` 的静态 `code` 分类；`run_module` 是业务专用 keyed toolview 的近似，不是官方 program-call 分支本身。
-- 源码块用普通行号 `<pre>` 样式，没有 Shiki 语法高亮（官方 `run_code` 的 `CodeBlock` 是内部 primitives，按约束不直接 import）。复制按钮只用 `navigator.clipboard`；剪贴板不可用时不报错。
+- 源码块用 `client.js` 内置的轻量 JS/TS tokenizer，按宿主的 `--shiki-token-*` 变量着色（不是完整 Shiki）。不直接 import 官方 `CodeBlock` / primitives；因此只覆盖 JS/TS 关键字、字符串、注释、数字、常量、函数名与标点，正则字面量/JSX/多语言 grammar 尽力而为。复制按钮只用 `navigator.clipboard`；剪贴板不可用时不报错。
+- 子工具活动标题只映射官方 `TOOL_ACTIVITIES` 中的常见工具名（另含 `subagent_*` → `agents`）；未知工具与活动不同的一组子调用显示「工具调用」。展开后的原子子工具行由官方 `ToolCallTree` 的 `SubCallList` 渲染，我们只负责折叠态隐藏该 wrapper 与恢复显示。
 - 订阅 slot 的客户端半遵循 `@deepseek-ai/dsh-client-ui-tool` 的改动；disabled profile 或未载入该 owner 时不会显示我们注册的 view。
 - 只读文本 / 本地化的 `t` 用 `dsh-pptc` 自己的 locale namespace 和 JSON `locale/*.json` 的插件 meta 区分。
 - bundle 需要一个顶层 `dsh-pptc-client-anchor` row 把 `dsh.client` 纳入 Client roster（`client-modules` 只扫描 active Loader row；preset 的 child config 不算）。删掉 anchor 会让 UI 退回通用工具行；anchor 的 `apply` 因 `clientAnchor:true` 立即返回，不建立任何 root / 工具。

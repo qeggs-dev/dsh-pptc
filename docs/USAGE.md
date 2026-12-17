@@ -20,15 +20,15 @@ PTC 预设原本只把 `run_code` 一个入口直接给模型；其余工具都�
 
 `dsh-pptc` 的客户端在官方 `tool.call.toolview` slot 里为 `run_module`、`run_server`、`stop_server` 各注册一个专用 view（[client.js](../client.js)）：
 
-- 行标题分别是「运行模块 / 运行服务器 / 停止服务器」；后面是 `description` 摘要。折叠态**不显示**源码 / 输出；点击或按 Enter / Space 展开。
-- `run_module` 是程序入口：和官方 `run_code` 一样，折叠时把 `ToolCallTree` 的子调用列表收起（CSS `:has(…)` 选择器只隐藏该调用自己的 `[data-subcalls]` wrapper），摘要行带 `×N` 子调用计数与绑定别名 chip；展开后恢复并显示调用方自己的子调用行。
-- 展开的源码块有行号与「复制代码」按钮；输出放在 host 的 code-block 色 token 上。
+- 无子调用时的行标题分别是「运行模块 / 运行服务器 / 停止服务器」；后面是 `description` 摘要。折叠态**不显示**源码 / 输出；点击或按 Enter / Space 展开。
+- `run_module` 是程序入口：一旦调用了子工具（`block.subCalls` 非空），折叠标题按官方 `ProgramCallRow` 同一套 `tool.activity.*` 文案显示共享活动（`glob`/`grep` → 「查找文件」、`read` → 「读取文件」等），没有共享活动时显示「工具调用」；子调用多于 1 个才在标题后加 `×N`。折叠时把该调用自己的 `[data-subcalls]` wrapper 用 CSS `:has(…)` 收起；展开后恢复显示官方 `SubCallList` 的子工具行（保留 20/24 展开语义）。
+- 展开的源码块有行号、JS/TS 语法高亮与「复制代码」按钮：token 用 `--shiki-token-*` 的宿主配色（keyword / string / comment / number / constant / function / punctuation），跟随亮暗主题；输出放在 host 的 code-block 色 token 上。
 - `run_module` 展开显示模块名、绑定别名、源码、输出。
 - `run_server` / `stop_server` 展开显示 `server_id`、`job_id`、`log_path`、`script_path`；日志与脚本路径可点击，交给宿主的 `openFile` 在右侧文件预览里打开。
 - 错误行折叠时显示错误输出的第一行（Error 色），interrupted 显示 Stopped 色；失败/中断/运行状态有不可见的 assistive 文本。
 - UI 用的结构化信息来自 Host 工具的 `output.presentationMeta`（`{module, alias}` 与 server 返回的字段），不靠解析结果文本。
 
-样式全部走宿主 `--dsw-alias-*` / `--dsw-*` token，不引入第三方 UI 依赖；`useDisclosure` 使用宿主 slot 提供的 hook，随 Turn 重置。
+样式全部走宿主 `--dsw-alias-*` / `--dsw-*` / `--shiki-*` token，不引入第三方 UI 依赖；`useDisclosure` 使用宿主 slot 提供的 hook，随 Turn 重置。
 
 ## run_module
 
