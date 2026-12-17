@@ -1,3 +1,12 @@
+# Top-level anchor row: its only purpose is to put this package into the Client
+# module roster so dsh.client / ./client (the tool.call.toolview registrations)
+# is served to the page. apply() returns immediately for this clientAnchor config.
+- insert:
+    - id: dsh-pptc-client-anchor
+      name: '@local/dsh-pptc'
+      config:
+        clientAnchor: true
+
 # dsh-pptc bundle patch: override the shipped PTC preset by its Loader row id.
 # The declaration's whole config is restated from @deepseek-ai/dsh-web-app
 # 0.3.0-rc.3 (presets/ptc.patch.yml) with one change: the tool-registry-ptc

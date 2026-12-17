@@ -8,7 +8,7 @@
 node --test --test-isolation=none "tests/*.test.mjs"
 ```
 
-预期：**34** 项全部通过。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收与 Purpose 行（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
+预期：**44** 项全部通过（其中 7 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta 与客户端 toolview（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
 
 ## 2. 安装后检查
 
@@ -54,6 +54,20 @@ run_server({
 - `run_server` 的 `code` 只是 Node ESM：用 `process.stdout.write` 或 `console.log`，没有 `tools` SDK / `inspect`。
 - 安装 / 卸载后：卸载 bundle 会移除覆盖层，内置 PTC 预设恢复只暴露 `run_code`。
 
+## 6. UI 验收
+
+- 在新 PTC 会话里直接调 `run_module` 后，对话中出现「运行模块」专用行；折叠时看不到源码（也看不到它内部的子调用行，若有），有 `×N` 子调用计数与别名 chip；点击或键盘 Enter/Space 展开后出现模块名/别名、带行号的源码块、复制按钮和输出，子调用行也恢复显示。
+- `run_server` 行折叠显示 description，展开显示 `server_id`、`job_id`、`log_path`、`script_path`、源码与输出；点击 `log_path` 能在文件预览中打开日志。
+- `stop_server` 行展开同样显示 server 元数据与输出。
+- 失败的结果折叠摘要用错误色显示首行；刷新/重新挂载后默认折叠。
+- 配置了 `dsh.client` 后，页面启动时加载 `client.js` 并在 `tool.call.toolview` 注册三个 key；扩展的 `presentationMeta` 在 `tool/result.meta` 可见。
+
 ## 实测记录
 
-待填：安装后按以上步骤执行的实际结果（日期、DSH 版本、是否全通过）。
+2026-12-17，DSH 0.3.0-rc.3 desktop profile：
+
+- `node --test --test-isolation=none "tests/*.test.mjs"` → **44/44 通过**（含 7 项 node:vm 客户端 toolview 测试）。
+- 新 PTC 会话直接调用 `run_module(node:path, as:pptc_smoke_path)`：返回首行 `Purpose:`，输出含 `b.txt 1`（其中 1 来自 `tools.glob` 子调用）；随后 `run_code` 能读到 `pptc_smoke_path` → 持久别名共享 PASS。
+- `run_server`（`setInterval` 写日志）→ `job_list` 看到 `pptc-server` running，`read` log_path 含 tick → `stop_server` 后 `job_list` 为空 PASS。首轮重启前的失败（Electron-as-Node 在 PowerShell 下不等待）已在改 `Out-File` 管道修复并复测。
+- 页面 `__DSH_BOOT__.entries` 出现 `@local/dsh-pptc`（client anchor 生效）。在新 PTC 会话 UI 中 3 个 `.pptc-tv` 专用行均渲染：折叠文本分别为「运行模块 / 运行服务器 / 停止服务器」+ description +别名/server chip + `×1` 计数；折叠时 `[data-subcalls]` 的 `offsetWidth/offsetHeight` 为 0（隐藏），点击后 `data-pptc-open=true`，出现 `.pptc-meta`、带行号的 `.pptc-code-card`、`.pptc-copy`、`.pptc-io-card` 且子调用恢复可见。
+- `run_server` 展开文本含 server_id / job_id / log_path / script_path，2 个 `.pptc-link`；点击 log link 后右侧 document 预览打开并显示约 20 次 `pptc tick after ui restart`。

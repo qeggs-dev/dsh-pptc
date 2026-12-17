@@ -30,7 +30,7 @@
 - `run_server` 不接收 `timeoutMs`；服务器的寿命由它的代码 / `stop_server` / job 取消 / 插件卸载 / 会话 teardown 决定。
 - 停止回收的默认等待上限 30 秒，超时会报错且**不** `jobs.remove`（任务仍在 `job_list`，可再试）。
 - job 与 server 记录是进程内状态：DSH 重启后 `.dsh-pptc` 下的脚本、日志还在，但旧 `server_id` 不能再用 `stop_server`；不提供跨重启的守护或自动重启。
-- 服务器 stdout/stderr 经过 shell 重定向追加。Windows 下依赖 PowerShell 的 `*>>`；POSIX 下用 `>> ... 2>&1`。live 实测只在 Windows 的 desktop profile 做过；bash 命令构造有单测但未在真实 Linux 宿主上冒烟。
+- 服务器 stdout/stderr 经过 shell 重定向追加。Windows 下用 PowerShell `2>&1 | Out-File -Append`（PowerShell 对 GUI 子系统的 Electron-as-Node 不会等待，必须消费输出；管道也会让它等待并把退出码交回 `exit $LASTEXITCODE`）；POSIX 下用 `>> ... 2>&1`。live 实测只在 Windows 的 desktop profile 做过；bash 命令构造有单测但未在真实 Linux 宿主上冒烟。
 - 会话关闭时 `ctx.jobs` 的 owner teardown 调我们的 `cancel` 杀子进程；若取消期间子进程不退出，jobs 契约本身不保证强制。
 - 服务器 label 最多 120 字符并被压成单行。
 
@@ -39,3 +39,12 @@
 - `job_list` 能看到 `pptc-server` 类型的任务；`job_kill` 可以取消它（走我们的 `cancel`）。`job_output` 不会得到日志。
 - `tools.restrict` 约束的是继承来的工具绑定；四个 PTC 根入口始终直接可用。其它注册工具的 SDK 绑定仍受 scope 限制。
 - `run_module` 的 `projectContent` 委托内层 `run_code` 的投影以保留图像输出；`finalizeContent` 统一补 `Purpose:` 行（含错误结果）。
+
+## UI 视图的边界
+
+- 「折叠时隐藏子调用」的样式依赖官方 `ToolCallTree` 当前的 DOM：同一 `[data-chat-call-id]` 下，`data-slot="tool.call.toolview"` 的 outlet 与 `div > [data-subcalls]` 是同级兄弟。DSH 改这层结构时该效果可能失效（只是不再隐藏，不影响功能）；届时需要更新 `client.js` 的 `:has()` 选择器并复查。
+- 不接管官方 `run_code` 的 toolview，也不改官方 `classifyTool` 的静态 `code` 分类；`run_module` 是业务专用 keyed toolview 的近似，不是官方 program-call 分支本身。
+- 源码块用普通行号 `<pre>` 样式，没有 Shiki 语法高亮（官方 `run_code` 的 `CodeBlock` 是内部 primitives，按约束不直接 import）。复制按钮只用 `navigator.clipboard`；剪贴板不可用时不报错。
+- 订阅 slot 的客户端半遵循 `@deepseek-ai/dsh-client-ui-tool` 的改动；disabled profile 或未载入该 owner 时不会显示我们注册的 view。
+- 只读文本 / 本地化的 `t` 用 `dsh-pptc` 自己的 locale namespace 和 JSON `locale/*.json` 的插件 meta 区分。
+- bundle 需要一个顶层 `dsh-pptc-client-anchor` row 把 `dsh.client` 纳入 Client roster（`client-modules` 只扫描 active Loader row；preset 的 child config 不算）。删掉 anchor 会让 UI 退回通用工具行；anchor 的 `apply` 因 `clientAnchor:true` 立即返回，不建立任何 root / 工具。

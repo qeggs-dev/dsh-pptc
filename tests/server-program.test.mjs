@@ -20,8 +20,8 @@ test('shell quoting protects spaces and apostrophes in both dialects', () => {
 test('buildServerCommand appends stdout and stderr to the workspace log', () => {
   const bash = buildServerCommand({ dialect: 'bash', executable: '/usr/bin/node', scriptPath: '/w/.dsh-pptc/servers/s.mjs', logPath: '/w/.dsh-pptc/logs/s.log' })
   assert.equal(bash, "'/usr/bin/node' '/w/.dsh-pptc/servers/s.mjs' >> '/w/.dsh-pptc/logs/s.log' 2>&1")
-  const pwsh = buildServerCommand({ dialect: 'pwsh', executable: 'C:\\Program Files\\node.exe', scriptPath: "C:\\w\\a'b.mjs", logPath: 'C:\\w\\log.txt' })
-  assert.equal(pwsh, "& 'C:\\Program Files\\node.exe' 'C:\\w\\a''b.mjs' *>> 'C:\\w\\log.txt'")
+  const pwsh = buildServerCommand({ dialect: 'pwsh', executable: '/synthetic/Program Files/node.exe', scriptPath: "/synthetic/w/a'b.mjs", logPath: '/synthetic/w/log.txt' })
+  assert.equal(pwsh, "& '/synthetic/Program Files/node.exe' '/synthetic/w/a''b.mjs' 2>&1 | Out-File -LiteralPath '/synthetic/w/log.txt' -Append -Encoding utf8; exit $LASTEXITCODE")
   assert.throws(() => buildServerCommand({ dialect: 'cmd', executable: 'x', scriptPath: 'y', logPath: 'z' }), /unsupported shell dialect/)
 })
 

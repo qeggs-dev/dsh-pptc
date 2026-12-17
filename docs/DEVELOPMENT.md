@@ -12,6 +12,7 @@
 | `lib/server-program.js` | 纯函数：路径布局、bash/pwsh 引号转义、启动命令、子进程环境 |
 | `lib/server-manager.js` | `run_server` / `stop_server` 生命周期：`ctx.shell` 启动、`ctx.jobs.start/kill/wait/remove`、server 表、owner fence、卸载回收 |
 | `lib/server-tools.js` | `run_server` / `stop_server` 的 ToolDefinition（参数 schema、output schema、render） |
+| `client.js` | 浏览器半：向 `tool.call.toolview` 注册三个 keyed view，显示可展开源码/输出/服务器元数据，并收起折叠态子调用 |
 | `lib/purpose.js` | `finalizeContent` 助手：给每次结果补 `Purpose: <description>` |
 | `lib/dsh-modules.js` | 从 `DSH_INSTALL_DIR` / `resourcesPath/app.asar` 锚点用 `createRequire` 解析 `@deepseek-ai/*`，`import(file URL)` |
 | `cordis.patch.yml` | bundle patch：按 `preset-ptc` row id 覆盖内置 PTC 预设，用 `@local/dsh-pptc` 替换 `tool-registry-ptc` |
@@ -52,6 +53,17 @@ DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry`
   - `sandboxPolicy` 有则 resolve 后显式交给 `ctx.shell.resolve(...sandboxPolicy)`；
   - `workingDirectory.ensure(exec.agent, exec.signal)` 得到会话 cwd，与 run_code 一致。
 
+## UI 半（client.js）
+
+- `client.js` 用 `window.__ModuleLoader__.load({ id:'@local/dsh-pptc', factory(require) {...} })` 的本地插件格式；React 从 `require('react')` 取，样式用 `ctx.effect` 注入一个 `<style>`。
+- 返回模块 `inject: ['slots','locale']`；`apply` 里 `ctx.locale.register('dsh-pptc', MESSAGES)`，然后对 `TOOL_NAMES` 每个 key 调 `ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({name:'tool.call.toolview', key, locale:'dsh-pptc'}, PptcToolView))`。
+- package.json 加 `./client` export 与 `dsh.client: {platform:'web', immediately:true, inject:['@deepseek-ai/dsh-client-ui-tool']}`，让 owner slot 在客户端先载入。
+- **client anchor row**：`cordis.patch.yml` 顶部 `- insert` 了一条顶层 `dsh-pptc-client-anchor`（`name: @local/dsh-pptc`, `config: {clientAnchor:true}`）。DSH 的 `client-modules` 只从 active Loader row 的精确包名解析 `dsh.client`，而 `preset-ptc` 的 child config 不是 Loader row，所以必须有这条顶层 row 才能把 client bundle 送进 `__DSH_BOOT__`。`apply()` 对 `clientAnchor === true` 立即 return，绝不会在 Host 根作用域二次 setRoot。
+- `StartedPptcToolView` 用 slot 的 `useDisclosure()` 存展开态（随 Turn 重置）：折叠显示标题/摘要/子调用计数/别名或 server chip；展开才渲染 `pptc-body`。
+- 折叠隐藏子调用用 CSS：`[data-chat-call-id] > [data-slot='tool.call.toolview']:has(.pptc-tv[data-pptc-open='false']) ~ div:has(> [data-subcalls]) { display:none }`，只命中同一 call 的直接兄弟 wrapper。
+- `output.presentationMeta`: `run_module` 返回 `{module, alias}`，server 工具返回整个结果对象；客户端读 `block.meta`，不解析结果文本。
+- 测试：`tests/client.test.mjs` 用 `node:vm` 执行 client.js，stub `window.__ModuleLoader__`/React hooks 后真实调用组件，覆盖注册、折叠/展开、元数据、日志链接、错误态与样式注入。
+
 ## server 生命周期细节
 
 `run_server` 的顺序是：校验 → cwd → 生成 `server-<8hex>` id → 写 `.mjs` 与空日志 → `shell.resolve`/`shell.execute` 得 handle → `jobs.start` → 返回元数据。
@@ -85,7 +97,7 @@ node --test --test-isolation=none "tests/*.test.mjs"
 
 单测全部使用 `os.tmpdir()` 临时工作区和合成对象（`tests/helpers.mjs` 的 FakeShell / FakeJobs / FakeHandle），不读写真实用户工作区，也不加载真实 DSH profile。
 
-覆盖点：复合 root 与 prompt section；module 别名派生 / 校验 / 程序生成；模块解析（内置、路径、URL、npm、bare）；`run_module` schema 合并、参数转发、projectContent、Purpose；server 路径/引号/命令；`run_server` 的 spawn/注册/失败清理/owner fence；`stop_server` 的 kill/wait/remove；自然退出；manager disposal。
+覆盖点：复合 root 与 prompt section；module 别名派生 / 校验 / 程序生成；模块解析（内置、路径、URL、npm、bare）；`run_module` schema 合并、参数转发、projectContent、Purpose、presentationMeta；server 路径/引号/命令；`run_server` 的 spawn/注册/失败清理/owner fence；`stop_server` 的 kill/wait/remove；自然退出；manager disposal；客户端 toolview 注册、折叠/展开、日志打开与错误态。
 
 ## 新增文件时的同步要求
 

@@ -22,7 +22,7 @@ function setup(t, overrides = {}) {
     shell, jobs, sandboxPolicy, workingDirectory,
     newId: overrides.newId ?? (() => `server-test-${++nextId}`),
     dialect: 'pwsh',
-    executable: 'C:\\Synthetic Node\\node.exe',
+    executable: '/synthetic node/node.exe',
     env: { ELECTRON_RUN_AS_NODE: '1' },
     stopTimeoutMs: 1000,
   })
@@ -50,7 +50,7 @@ test('run_server writes workspace script/log files, spawns through shell with th
   assert.equal(shell.resolved[0].onExpiry, 'none')
   assert.equal(shell.resolved[0].sandboxPolicy, policy)
   assert.deepEqual(shell.resolved[0].env, { ELECTRON_RUN_AS_NODE: '1' })
-  assert.match(shell.resolved[0].command, /\*>> '.*server-test-1\.log'$/)
+  assert.match(shell.resolved[0].command, / \| Out-File -LiteralPath '.*server-test-1\.log' -Append -Encoding utf8; exit \$LASTEXITCODE$/)
   assert.equal(shell.executed.length, 1)
 
   const record = jobs.records.get(out.job_id)

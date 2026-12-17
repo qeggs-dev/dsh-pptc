@@ -1,0 +1,250 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const clientSource = fs.readFileSync(path.join(here, '..', 'client.js'), 'utf8')
+
+function createReactStub() {
+  const hooks = []
+  let cursor = 0
+  const createElement = (type, props, ...children) => ({
+    type,
+    props: { ...(props ?? {}), children: children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false) },
+  })
+  const React = {
+    createElement,
+    useState(initial) {
+      const index = cursor++
+      if (hooks[index] === undefined) hooks[index] = { value: typeof initial === 'function' ? initial() : initial }
+      return [hooks[index].value, next => { hooks[index].value = typeof next === 'function' ? next(hooks[index].value) : next }]
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (hooks[index] === undefined) hooks[index] = { current: initial }
+      return hooks[index]
+    },
+    useCallback(fn) { cursor++; return fn },
+    useMemo(fn) { cursor++; return fn() },
+    useEffect() { cursor++ },
+  }
+  return { React, begin() { cursor = 0 }, hooks }
+}
+
+function loadClient() {
+  let definition
+  const sandbox = {
+    window: { __ModuleLoader__: { load(def) { definition = def } } },
+    console,
+    setTimeout,
+    clearTimeout,
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(clientSource, sandbox, { filename: 'client.js' })
+  const react = createReactStub()
+  const mod = definition.factory(id => {
+    if (id === 'react') return react.React
+    throw new Error('unexpected require: ' + id)
+  })
+  return { definition, mod, react }
+}
+
+function render(react, component, props) {
+  react.begin()
+  return component(props)
+}
+
+function textOf(node) {
+  if (node === null || node === undefined || node === false || node === true) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (typeof node === 'object') return textOf(node.props?.children)
+  return ''
+}
+
+function findAll(node, predicate, out = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return out
+  if (Array.isArray(node)) { for (const child of node) findAll(child, predicate, out); return out }
+  if (predicate(node)) out.push(node)
+  if (node.props?.children !== undefined) findAll(node.props.children, predicate, out)
+  return out
+}
+
+function block(overrides = {}) {
+  return {
+    kind: 'tool-result', seq: 1, time: 1, callId: 'call-1', name: 'run_module',
+    args: {}, call: { name: 'run_module', argsRaw: '{}' }, callTime: 1,
+    content: [{ type: 'text', text: 'Purpose: test\nbody' }], isError: false, subCalls: [],
+    ...overrides,
+  }
+}
+
+function commonProps(overrides = {}) {
+  return {
+    phase: 'result', toolName: 'run_module', callId: 'call-1',
+    useDisclosure: () => ({ expanded: false, toggle() {} }),
+    t: key => key,
+    openFile: () => {},
+    ...overrides,
+  }
+}
+
+test('client module loads through __ModuleLoader__ and registers exactly the three toolview keys', () => {
+  const { definition, mod } = loadClient()
+  assert.equal(definition.id, '@local/dsh-pptc')
+  assert.ok(mod.inject.includes('slots'))
+  assert.ok(mod.inject.includes('locale'))
+
+  const events = { locales: [], registrations: [], injections: [] }
+  const ctx = {
+    effect(fn) { events.effects = (events.effects ?? 0) + 1; const undo = fn(); return typeof undo === 'function' ? undo : () => {} },
+    locale: { register(ns, messages) { events.locales.push({ ns, messages }); return () => {} } },
+    slots: {
+      inject(slot, callback) { events.injections.push(slot); const undo = callback(); return typeof undo === 'function' ? undo : () => {} },
+      register(options, component) { events.registrations.push({ options, component }); return () => {} },
+    },
+  }
+  mod.apply(ctx)
+  assert.equal(events.locales.length, 1)
+  assert.equal(events.locales[0].ns, 'dsh-pptc')
+  assert.match(events.locales[0].messages.zh.titleRunModule, /运行/)
+  assert.equal(events.injections.length, 1)
+  assert.equal(events.injections[0], 'tool.call.toolview')
+  assert.deepEqual(events.registrations.map(r => r.options.key), ['run_module', 'run_server', 'stop_server'])
+  for (const r of events.registrations) {
+    assert.equal(r.options.name, 'tool.call.toolview')
+    assert.equal(r.options.locale, 'dsh-pptc')
+    assert.equal(r.component, mod.__test.PptcToolView)
+  }
+  assert.ok(mod.__test.CSS.includes('--dsw-alias-label-secondary'))
+  assert.ok(mod.__test.CSS.includes('data-pptc-open'))
+  assert.ok(mod.__test.CSS.includes('data-subcalls'))
+  assert.ok(mod.__test.CSS.includes(':has('))
+})
+
+test('run_module starts collapsed: title, description, subcall count and alias chip; no code body', () => {
+  const { mod, react } = loadClient()
+  const args = { module: 'node:path', as: 'path', description: 'Load path for UI test', code: 'inspect(path.basename("/a/b"))' }
+  const b = block({
+    call: { name: 'run_module', argsRaw: JSON.stringify(args) },
+    content: [{ type: 'text', text: 'Purpose: Load path for UI test\nb' }],
+    meta: { module: 'node:path', alias: 'path' },
+    subCalls: [{ callId: 'c2' }, { callId: 'c3' }],
+  })
+  let toggles = 0
+  const props = commonProps({ block: b, useDisclosure: () => ({ expanded: false, toggle() { toggles++ } }) })
+  const tree = render(react, mod.__test.PptcToolView, props)
+  const text = textOf(tree)
+  assert.match(text, /titleRunModule/)
+  assert.match(text, /Load path for UI test/)
+  assert.match(text, /×2/)
+  assert.match(text, /path/)
+  assert.equal(text.includes('inspect(path.basename'), false)
+  assert.equal(tree.props['data-pptc-open'], 'false')
+  const heads = findAll(tree, n => n.props?.role === 'button')
+  assert.equal(heads.length, 1)
+  heads[0].props.onClick()
+  assert.equal(toggles, 1)
+  heads[0].props.onKeyDown({ key: 'Enter', preventDefault() { toggles += 10 } })
+  assert.equal(toggles, 12)
+})
+
+test('run_module expanded view shows module metadata, code block and output', () => {
+  const { mod, react } = loadClient()
+  const args = { module: 'node:path', description: 'Load path for expanded UI test', code: 'inspect(1 + 1)' }
+  const b = block({
+    call: { name: 'run_module', argsRaw: JSON.stringify(args) },
+    content: [{ type: 'text', text: 'Purpose: Load path for expanded UI test\n2' }],
+    meta: { module: 'node:path', alias: 'path' },
+  })
+  const tree = render(react, mod.__test.PptcToolView, commonProps({ block: b, useDisclosure: () => ({ expanded: true, toggle() {} }) }))
+  const text = textOf(tree)
+  assert.equal(tree.props['data-pptc-open'], 'true')
+  assert.match(text, /moduleLabel/)
+  assert.match(text, /node:path/)
+  assert.match(text, /aliasLabel/)
+  assert.match(text, /inspect\(1 \+ 1\)/)
+  assert.match(text, /outputLabel/)
+  assert.match(text, /2/)
+  assert.ok(findAll(tree, n => n.props?.className === 'pptc-code-card').length === 1)
+  assert.ok(findAll(tree, n => n.props?.className === 'pptc-copy').length === 1)
+})
+
+test('run_server expanded view exposes server metadata and open-log action', () => {
+  const { mod, react } = loadClient()
+  const args = { code: 'setInterval(() => {}, 1000)', description: 'Start a synthetic UI server' }
+  const b = block({
+    call: { name: 'run_server', argsRaw: JSON.stringify(args) },
+    content: [{ type: 'text', text: 'Purpose: Start a synthetic UI server\nStarted server server-1' }],
+    meta: { server_id: 'server-1', job_id: 'pptc-server-1', status: 'running', log_path: '/synthetic/logs/server-1.log', script_path: '/synthetic/servers/server-1.mjs' },
+  })
+  const opened = []
+  const tree = render(react, mod.__test.PptcToolView, commonProps({ block: b, toolName: 'run_server', phase: 'result', openFile: p => opened.push(p), useDisclosure: () => ({ expanded: true, toggle() {} }) }))
+  const text = textOf(tree)
+  assert.match(text, /server-1/)
+  assert.match(text, /pptc-server-1/)
+  assert.match(text, /\/synthetic\/logs\/server-1\.log/)
+  const links = findAll(tree, n => typeof n.props?.className === 'string' && n.props.className.includes('pptc-link'))
+  assert.ok(links.length >= 2)
+  const logLink = links.find(n => textOf(n).includes('server-1.log'))
+  logLink.props.onClick({ stopPropagation() {} })
+  assert.deepEqual(opened, ['/synthetic/logs/server-1.log'])
+})
+
+test('stop_server shows the stopped server id and error state keeps the first error line', () => {
+  const { mod, react } = loadClient()
+  const b = block({
+    call: { name: 'stop_server', argsRaw: JSON.stringify({ server_id: 'server-9', description: 'Stop the synthetic server' }) },
+    content: [{ type: 'text', text: 'Stopped server server-9' }],
+    meta: { server_id: 'server-9', job_id: 'pptc-server-9', status: 'stopped', log_path: '/synthetic/server-9.log', script_path: '/synthetic/server-9.mjs' },
+  })
+  const closed = render(react, mod.__test.PptcToolView, commonProps({ block: b, toolName: 'stop_server', useDisclosure: () => ({ expanded: false, toggle() {} }) }))
+  assert.match(textOf(closed), /server-9/)
+  assert.match(textOf(closed), /titleStopServer/)
+
+  const err = block({
+    call: { name: 'run_server', argsRaw: JSON.stringify({ code: 'process.exit(1)', description: 'Start a broken server' }) },
+    content: [{ type: 'text', text: 'Error: synthetic boom\nsecond line' }],
+    isError: true,
+    error: { name: 'Error', code: 'BOOM' },
+  })
+  const tree = render(react, mod.__test.PptcToolView, commonProps({ block: err, toolName: 'run_server' }))
+  assert.equal(tree.props['data-state'], 'error')
+  assert.match(textOf(tree), /Error: synthetic boom/)
+})
+
+test('preparing and started phases render without hooks errors', () => {
+  const { mod, react } = loadClient()
+  const prep = render(react, mod.__test.PptcToolView, { phase: 'preparing', toolName: 'run_module', t: key => key })
+  assert.match(textOf(prep), /preparing/)
+  assert.equal(prep.props['data-pptc-open'], 'false')
+
+  const start = render(react, mod.__test.PptcToolView, commonProps({
+    phase: 'start',
+    block: { phase: 'start', callId: 'call-1', name: 'run_server', argsRaw: JSON.stringify({ code: 'console.log(1)', description: 'Start the echoed fixture' }), args: {}, turn: 1, step: 1, time: 1, subCalls: [] },
+    toolName: 'run_server',
+    useDisclosure: () => ({ expanded: false, toggle() {} }),
+  }))
+  assert.match(textOf(start), /Start the echoed fixture/)
+})
+
+test('installStyles creates one style element and its cleanup removes it', () => {
+  const { mod } = loadClient()
+  const appended = []
+  const created = { id: '', textContent: '', removed: false, remove() { this.removed = true } }
+  let existing = null
+  const doc = {
+    head: { appendChild(node) { appended.push(node); existing = node } },
+    createElement(tag) { assert.equal(tag, 'style'); return created },
+    getElementById(id) { return id === 'dsh-pptc-toolview-style' ? existing : null },
+  }
+  const dispose = mod.__test.installStyles(doc)
+  assert.equal(appended.length, 1)
+  assert.equal(created.id, 'dsh-pptc-toolview-style')
+  assert.equal(created.textContent, mod.__test.CSS)
+  dispose()
+  assert.equal(created.removed, true)
+})

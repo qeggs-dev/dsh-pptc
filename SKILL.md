@@ -34,7 +34,7 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
    node --test --test-isolation=none "tests/*.test.mjs"
    ```
 
-   预期 34 项全绿。
+   预期 44 项全绿。
 
 2. 在新 PTC 会话中直接调用以下三个工具（它们应和 `run_code` 同时出现在模型可见的工具 schema 中）：
 
@@ -57,6 +57,8 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
    期望返回 `status: 'stopped'`，`job_list` 中该任务消失，日志文件仍在。
 
 3. 详细参数 / 边界见 `references/USAGE.md` 与 `references/BOUNDARIES.md`。
+
+4. UI：新 PTC 会话里三个工具显示为专用折叠行；展开有带行号源码、复制按钮和输出，`run_server` 的 `log_path` 可点击在文件预览打开。
 
 ## 卸载
 

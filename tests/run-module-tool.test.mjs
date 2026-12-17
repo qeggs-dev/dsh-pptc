@@ -153,3 +153,14 @@ test('run_module forwards projectContent and adds a Purpose line in finalizeCont
   ])
   assert.equal(tool.finalizeContent({ arguments: {} }, { content: [] }), undefined)
 })
+
+test('run_module output metadata tells the UI the loaded module and resolved alias', () => {
+  const { entry } = stubRunCode()
+  const { ctx } = makeCtx({ cwd: '/synthetic' })
+  const tool = createRunModuleTool({ ctx, runCodeEntry: entry })
+  assert.equal(tool.output.schema, entry.output.schema)
+  assert.equal(typeof tool.output.render, 'function')
+  assert.deepEqual(tool.output.presentationMeta({ module: 'node:path', as: 'myPath' }, {}), { module: 'node:path', alias: 'myPath' })
+  assert.deepEqual(tool.output.presentationMeta({ module: 'lodash@4' }, {}), { module: 'lodash@4', alias: 'lodash' })
+  assert.deepEqual(tool.output.presentationMeta({ module: 'npm:left-pad@1' }, {}), { module: 'npm:left-pad@1', alias: 'left_pad' })
+})

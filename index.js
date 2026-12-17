@@ -33,7 +33,10 @@ const PTC_ONLY_INSTRUCTION = 'Directly callable tools are `run_code`, `run_modul
  * @param {object} [rawConfig] - maxSubCallsPerMinute / maxParallelSubCalls.
  */
 export function apply(ctx, rawConfig = {}) {
-  const config = rawConfig ?? {}
+  // A top-level anchor row only enrolls this package's dsh.client bundle in the
+  // Client module roster. It must not mount a second PTC root in the Host scope.
+  if (rawConfig?.clientAnchor === true) return
+  const { clientAnchor: _clientAnchor, ...config } = rawConfig ?? {}
   const registry = new registryModule.PtcToolRegistry(ctx, { name: 'run_code', config, host: 'bound' })
   const runCode = registry.get('run_code')
   if (runCode === undefined) throw new Error('dsh-pptc: the PTC registry did not expose its run_code entry')
