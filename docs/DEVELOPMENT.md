@@ -15,7 +15,7 @@
 | `client.js` | 浏览器半：向 `tool.call.toolview` 注册三个 keyed view，显示可展开源码/输出/服务器元数据，并收起折叠态子调用 |
 | `lib/purpose.js` | `finalizeContent` 助手：给每次结果补 `Purpose: <description>` |
 | `lib/dsh-modules.js` | 从 `DSH_INSTALL_DIR` / `resourcesPath/app.asar` 锚点用 `createRequire` 解析 `@deepseek-ai/*`，`import(file URL)` |
-| `cordis.patch.yml` | bundle patch：按 `preset-ptc` row id 覆盖内置 PTC 预设，用 `@local/dsh-pptc` 替换 `tool-registry-ptc` |
+| `cordis.patch.yml` | bundle patch：按 `preset-ptc` row id 覆盖内置 PTC 预设，用 `@qeggs-dev/dsh-pptc` 替换 `tool-registry-ptc` |
 | `tests/*.test.mjs` | 合成数据 / 临时目录的 node:test 单测 |
 
 ## 为什么是「复合 PTC 根」
@@ -55,10 +55,10 @@ DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry`
 
 ## UI 半（client.js）
 
-- `client.js` 用 `window.__ModuleLoader__.load({ id:'@local/dsh-pptc', factory(require) {...} })` 的本地插件格式；React 从 `require('react')` 取，样式用 `ctx.effect` 注入一个 `<style>`。
+- `client.js` 用 `window.__ModuleLoader__.load({ id:'@qeggs-dev/dsh-pptc', factory(require) {...} })` 的本地插件格式；React 从 `require('react')` 取，样式用 `ctx.effect` 注入一个 `<style>`。
 - 返回模块 `inject: ['slots','locale']`；`apply` 里 `ctx.locale.register('dsh-pptc', MESSAGES)`，然后对 `TOOL_NAMES` 每个 key 调 `ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({name:'tool.call.toolview', key, locale:'dsh-pptc'}, PptcToolView))`。
 - package.json 加 `./client` export 与 `dsh.client: {platform:'web', immediately:true, inject:['@deepseek-ai/dsh-client-ui-tool']}`，让 owner slot 在客户端先载入。
-- **client anchor row**：`cordis.patch.yml` 顶部 `- insert` 了一条顶层 `dsh-pptc-client-anchor`（`name: @local/dsh-pptc`, `config: {clientAnchor:true}`）。DSH 的 `client-modules` 只从 active Loader row 的精确包名解析 `dsh.client`，而 `preset-ptc` 的 child config 不是 Loader row，所以必须有这条顶层 row 才能把 client bundle 送进 `__DSH_BOOT__`。`apply()` 对 `clientAnchor === true` 立即 return，绝不会在 Host 根作用域二次 setRoot。
+- **client anchor row**：`cordis.patch.yml` 顶部 `- insert` 了一条顶层 `dsh-pptc-client-anchor`（`name: @qeggs-dev/dsh-pptc`, `config: {clientAnchor:true}`）。DSH 的 `client-modules` 只从 active Loader row 的精确包名解析 `dsh.client`，而 `preset-ptc` 的 child config 不是 Loader row，所以必须有这条顶层 row 才能把 client bundle 送进 `__DSH_BOOT__`。`apply()` 对 `clientAnchor === true` 立即 return，绝不会在 Host 根作用域二次 setRoot。
 - `StartedPptcToolView` 用 slot 的 `useDisclosure()` 存展开态（随 Turn 重置）：折叠显示标题/摘要/子调用计数/别名或 server chip；展开才渲染 `pptc-body`。
 - 折叠隐藏子调用用 CSS：`[data-chat-call-id] > [data-slot='tool.call.toolview']:has(.pptc-tv[data-pptc-open='false']) ~ div:has(> [data-subcalls]) { display:none }`，只命中同一 call 的直接兄弟 wrapper。
 - `output.presentationMeta`: `run_module` 返回 `{module, alias}`，server 工具返回整个结果对象；客户端读 `block.meta`，不解析结果文本。
@@ -84,7 +84,7 @@ DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry`
 转换方式（DSH 0.3.0-rc.3 时）：
 
 1. 去掉开头注释，把 `- insert:` 的下一行开始的内容整体左移 4 个空格，变成顶层 `- id: preset-ptc ...` block；
-2. 把 `- id: tool-registry-ptc` / `name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `- id: dsh-pptc` / `name: '@local/dsh-pptc'`；
+2. 把 `- id: tool-registry-ptc` / `name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `- id: dsh-pptc` / `name: '@qeggs-dev/dsh-pptc'`；
 3. 保持其余 `!!js` 行、config、顺序原样。
 
 改完务必在 DSH 里新开 PTC 会话确认四个入口都在，并跑单测。

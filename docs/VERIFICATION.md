@@ -69,5 +69,5 @@ run_server({
 - `node --test --test-isolation=none "tests/*.test.mjs"` → **44/44 通过**（含 7 项 node:vm 客户端 toolview 测试）。
 - 新 PTC 会话直接调用 `run_module(node:path, as:pptc_smoke_path)`：返回首行 `Purpose:`，输出含 `b.txt 1`（其中 1 来自 `tools.glob` 子调用）；随后 `run_code` 能读到 `pptc_smoke_path` → 持久别名共享 PASS。
 - `run_server`（`setInterval` 写日志）→ `job_list` 看到 `pptc-server` running，`read` log_path 含 tick → `stop_server` 后 `job_list` 为空 PASS。首轮重启前的失败（Electron-as-Node 在 PowerShell 下不等待）已在改 `Out-File` 管道修复并复测。
-- 页面 `__DSH_BOOT__.entries` 出现 `@local/dsh-pptc`（client anchor 生效）。在新 PTC 会话 UI 中 3 个 `.pptc-tv` 专用行均渲染：折叠文本分别为「运行模块 / 运行服务器 / 停止服务器」+ description +别名/server chip + `×1` 计数；折叠时 `[data-subcalls]` 的 `offsetWidth/offsetHeight` 为 0（隐藏），点击后 `data-pptc-open=true`，出现 `.pptc-meta`、带行号的 `.pptc-code-card`、`.pptc-copy`、`.pptc-io-card` 且子调用恢复可见。
+- 页面 `__DSH_BOOT__.entries` 出现 `@qeggs-dev/dsh-pptc`（client anchor 生效）。在新 PTC 会话 UI 中 3 个 `.pptc-tv` 专用行均渲染：折叠文本分别为「运行模块 / 运行服务器 / 停止服务器」+ description +别名/server chip + `×1` 计数；折叠时 `[data-subcalls]` 的 `offsetWidth/offsetHeight` 为 0（隐藏），点击后 `data-pptc-open=true`，出现 `.pptc-meta`、带行号的 `.pptc-code-card`、`.pptc-copy`、`.pptc-io-card` 且子调用恢复可见。
 - `run_server` 展开文本含 server_id / job_id / log_path / script_path，2 个 `.pptc-link`；点击 log link 后右侧 document 预览打开并显示约 20 次 `pptc tick after ui restart`。

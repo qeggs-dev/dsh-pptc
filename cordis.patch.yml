@@ -3,7 +3,7 @@
 # is served to the page. apply() returns immediately for this clientAnchor config.
 - insert:
     - id: dsh-pptc-client-anchor
-      name: '@local/dsh-pptc'
+      name: '@qeggs-dev/dsh-pptc'
       config:
         clientAnchor: true
 
@@ -130,7 +130,7 @@
           fetch: true
           searchTimeoutMs: 60000
       - id: dsh-pptc
-        name: '@local/dsh-pptc'
+        name: '@qeggs-dev/dsh-pptc'
       - id: present
         name: '@deepseek-ai/dsh-tool-present'
       - id: tool-document

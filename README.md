@@ -9,15 +9,15 @@
 
 ## 安装
 
-本包是 DSH bundle（`@local/dsh-pptc`，要求 DSH `0.3.0-rc.3` 或兼容的 `0.3.x`）。
+仓库：<https://github.com/qeggs-dev/dsh-pptc>。本包是 DSH bundle（`@qeggs-dev/dsh-pptc`，要求 DSH `0.3.0-rc.3` 或兼容的 `0.3.x`）。
 
-1. 在 **Plugins → Add plugin** 里选择本目录（或打包好的 `.tgz`）；
-   或调用 `plugin_manager` 的 `install_bundle`，`target` 指向本目录的绝对路径。
+1. 用 `plugin_manager` 的 `install_bundle`：`target` 填 `github:qeggs-dev/dsh-pptc`（或本目录 / `dist/` 里的 `.tgz`）。
+   也可在 **Plugins → Add plugin** 里选择本目录或打包好的 `.tgz`。
 2. 确认安装结果 `application: applied`。bundle patch 会按 Loader row id 覆盖 `preset-ptc`，把其中的
    `tool-registry-ptc` 行换成 `dsh-pptc`。**已打开的 PTC 会话仍用旧预设版本**，请新开一个 PTC 会话。
 3. 新会话直接可调用的工具应为：`run_code`、`run_module`、`run_server`、`stop_server`。
 
-卸载：`plugin_manager` `remove_bundle` target `@local/dsh-pptc`；覆盖层移除后内置 `ptc` 预设恢复原样。
+卸载：`plugin_manager` `remove_bundle` target `@qeggs-dev/dsh-pptc`；覆盖层移除后内置 `ptc` 预设恢复原样。
 
 ## 快速开始
 

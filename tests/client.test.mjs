@@ -94,7 +94,7 @@ function commonProps(overrides = {}) {
 
 test('client module loads through __ModuleLoader__ and registers exactly the three toolview keys', () => {
   const { definition, mod } = loadClient()
-  assert.equal(definition.id, '@local/dsh-pptc')
+  assert.equal(definition.id, '@qeggs-dev/dsh-pptc')
   assert.ok(mod.inject.includes('slots'))
   assert.ok(mod.inject.includes('locale'))
 

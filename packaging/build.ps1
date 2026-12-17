@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Build the distributable artifacts for @local/dsh-pptc.
+    Build the distributable artifacts for @qeggs-dev/dsh-pptc.
 
 .DESCRIPTION
     Produces two files in <plugin>/dist (git-ignored):

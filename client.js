@@ -10,7 +10,7 @@
  * official run_code hides sub-calls until its program row is opened.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-pptc',
+  id: '@qeggs-dev/dsh-pptc',
   factory(require) {
     'use strict'
     const React = require('react')

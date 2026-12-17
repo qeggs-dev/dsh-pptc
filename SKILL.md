@@ -17,12 +17,12 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
 
 - 运行中的 DSH 为 0.3.0-rc.3（`engines.dsh: ^0.3.0-rc.3`）。
 - 使用 PTC 预设（`ptc`），其中带 `tool-jobs`、shell 执行器、sandboxPolicy。`dsh-lib-cache` 是 npm/HTTP 模块的可选依赖。
-- 安装会覆盖 `preset-ptc` 行（bundle patch），把内置的 `tool-registry-ptc` 替换为 `@local/dsh-pptc`。
+- 安装会覆盖 `preset-ptc` 行（bundle patch），把内置的 `tool-registry-ptc` 替换为 `@qeggs-dev/dsh-pptc`。
 
 ## 安装
 
-1. 用插件目录或 tgz 安装：**Plugins → Add plugin** 选择 `plugin/dsh-pptc-0.1.0.tgz`（或解压出来的 `dsh-pptc` 源目录）。
-2. 或用 `plugin_manager`：`action: install_bundle`、`target: <skill 包内 plugin/dsh-pptc-0.1.0.tgz 的绝对路径>`。安装包会解压到 profile，由 DSH 安装它的依赖并把它加入 bundle 列表。
+1. 从 GitHub 安装：`plugin_manager` → `action: install_bundle` → `target: github:qeggs-dev/dsh-pptc`。
+2. 或离线安装：用 `plugin_manager` 的 `install_bundle`，`target` 指向本 skill 包内 `plugin/dsh-pptc-0.1.0.tgz` 的绝对路径；也可在 **Plugins → Add plugin** 里选择该 tgz（或解压出来的 `dsh-pptc` 源目录）。安装包会解压到 profile，由 DSH 安装它的依赖并把它加入 bundle 列表。
 3. 等返回 `application: applied`。确认没有别的 bundle 在更后层覆盖 `preset-ptc`。
 4. **新开一个 PTC 会话**（已存在的 PTC 会话保持旧修订）。
 
@@ -62,4 +62,4 @@ description: Install and verify dsh-pptc for DeepSeek Harness PTC mode — adds 
 
 ## 卸载
 
-`plugin_manager` `remove_bundle` target `@local/dsh-pptc`。卸载后内置的 `ptc` 预设（仅 `run_code`）恢复。
+`plugin_manager` `remove_bundle` target `@qeggs-dev/dsh-pptc`。卸载后内置的 `ptc` 预设（仅 `run_code`）恢复。

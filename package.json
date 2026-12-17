@@ -1,9 +1,8 @@
 {
-  "name": "@local/dsh-pptc",
+  "name": "@qeggs-dev/dsh-pptc",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Persistent Programmatic Tool Calling for DSH PTC mode: run_module, run_server and stop_server beside run_code.",
+  "description": "Persistent Programmatic Tool Calling for DeepSeek Harness PTC mode: run_module, run_server and stop_server beside run_code, with expandable dedicated UI toolviews.",
   "author": "Qeggs",
   "license": "MIT",
   "keywords": [
@@ -13,7 +12,10 @@
     "cordis",
     "ptc",
     "persistent",
-    "programmatic-tool-calling"
+    "programmatic-tool-calling",
+    "persistent-programmatic-tool-calling",
+    "tool-calling",
+    "ai-agents"
   ],
   "exports": {
     ".": "./index.js",
@@ -51,5 +53,13 @@
         "@deepseek-ai/dsh-client-ui-tool"
       ]
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qeggs-dev/dsh-pptc.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qeggs-dev/dsh-pptc/issues"
+  },
+  "homepage": "https://github.com/qeggs-dev/dsh-pptc#readme"
 }
