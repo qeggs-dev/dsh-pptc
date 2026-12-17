@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Persistent programmatic tool calling">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#183a4a"/>
+      <stop offset="1" stop-color="#0b1d2a"/>
+    </linearGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ef0d0"/>
+      <stop offset="1" stop-color="#58b5ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <rect x="14" y="13" width="36" height="12" rx="4" fill="#0f2c3e" stroke="#69d9c2" stroke-width="2"/>
+  <circle cx="21" cy="19" r="2" fill="#7ef0d0"/>
+  <rect x="26" y="17.5" width="16" height="3" rx="1.5" fill="#69d9c2"/>
+  <rect x="14" y="29" width="36" height="12" rx="4" fill="#0f2c3e" stroke="#58b5ff" stroke-width="2"/>
+  <circle cx="21" cy="35" r="2" fill="#58b5ff"/>
+  <rect x="26" y="33.5" width="10" height="3" rx="1.5" fill="#58b5ff"/>
+  <circle cx="43" cy="35" r="2.5" fill="#7ef0d0"/>
+  <path d="M20 47c7 6 17 6 24 0" fill="none" stroke="url(#ray)" stroke-width="3" stroke-linecap="round"/>
+  <path d="M42 45l3 1-1 3" fill="none" stroke="#7ef0d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22 15.5l5 3.5-5 3.5" fill="none" stroke="#7ef0d0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

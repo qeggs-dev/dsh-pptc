@@ -1,0 +1,46 @@
+{
+  "name": "@local/dsh-pptc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Persistent Programmatic Tool Calling for DSH PTC mode: run_module, run_server and stop_server beside run_code.",
+  "author": "Qeggs",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "cordis",
+    "ptc",
+    "persistent",
+    "programmatic-tool-calling"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "packaging",
+    "README.md",
+    "SKILL.md",
+    "LICENSE",
+    "icon.svg"
+  ],
+  "scripts": {
+    "test": "node --test --test-isolation=none \"tests/*.test.mjs\""
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

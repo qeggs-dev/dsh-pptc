@@ -1,0 +1,41 @@
+# 边界与已知限制
+
+## 版本与组合
+
+- 本插件针对并实测于 DSH **0.3.0-rc.3** 的 `@deepseek-ai/dsh-tool-registry-ptc`。它复用该包公开导出的 `PtcToolRegistry` 类（并依赖其 `get` / `renderSdk` / `declaredBy` / `include` 行为）；DSH 升级若改这些 API，需要同步适配。
+- 它只改变 `ptc` 预设：bundle patch 按 row id `preset-ptc` 覆盖整个声明，用的是 `@deepseek-ai/dsh-web-app` 0.3.0-rc.3 的 `presets/ptc.patch.yml` 快照（只把 `tool-registry-ptc` 行换成 `dsh-pptc`）。**DSH 升级带来的内置 ptc 预设改动不会自动合并进这里**；需要按 [DEVELOPMENT.md](DEVELOPMENT.md) 重新生成 `cordis.patch.yml`。
+- 如果用户或别的 bundle 在更晚的 patch 层也覆盖 `preset-ptc`，最后写入生效：用户自定义会整体替换 `config`（可能把 `dsh-pptc` 换掉）。安装后请确认新 PTC 会话出现四个直接工具。
+- 已存在的 PTC 会话在安装时仍保留旧插件修订（DSH 的预设修订语义）。**必须新开 PTC 会话**才能看到新工具。
+- 卸载时 bundle patch 一并移除，内置 `ptc` 预设恢复原样。
+- 该插件只提供 PTC 路径；标准/其它预设不受影响。
+
+## run_module
+
+- 依赖 PTC 运行时自身的状态保留。默认的 `persistent-in-memory` 下 `globalThis[as]` 在同一个 Agent 的后续 `run_code` 调用间保留；`per-call` / 不保留状态的运行时里，别名只在当次程序内有效。
+- 运行时被重置、释放或因 `ptc-runtime/state-lost` 失效后，之前的 `globalThis[as]` 丢失；需要重新 `run_module`。
+- 用 Node 的 `import()` 加载，受 Node 模块缓存语义约束：同一 URL 在同一会话中只执行一次顶层；修改磁盘文件后重新加载同 URL 不保证生效。
+- `npm:` / HTTP(S) 模块依赖可选服务 `dsh-lib-cache`。`dsh-lib-cache` 缓存 npm 整包但不解析第三方依赖（包内相对 import 可用，裸依赖不可用）；HTTP URL 只缓存单文件。没有 `dsh-lib-cache` 时只支持内置模块、路径/file URL 及会话目录下 `node_modules` 可解析的裸包。
+- `as` 被限制为合法 JS 标识符，且拒绝 `tools`、`inspect`、`Image`、`console`、`globalThis`、`process`、`require`、`module`、`exports`、`__dirname`、`__filename` 及 JS 保留字。
+- `run_module` 的 `code` 与 `run_code` 同语义。模块加载失败发生在程序执行前（宿主侧解析/ `libCache.fetch` 报错），运行时 `import()` 失败以 `run_code` 的失败形式返回。
+- 模块代码拥有 PTC 运行时同等的文件沙箱 / 主机权限；加载来源不可信的库前要明白它在会话权限下执行。
+
+## run_server
+
+- `code` 是 **纯 Node.js ESM**（`.mjs`）：不是 TypeScript，不能直接用 `tools.*` SDK、`inspect`、PTC 持久全局变量；用 `console.log` / `console.error` / `window` 之类普通 Node API。
+- 服务器是单独的子进程，**不是**同一持久 REPL。它与 `run_code` 的 `inspect`/`tools` 不共享；需要交互就用网络、文件或端口。
+- 文件沙箱沿用 spawn 当时的 `ctx.sandboxPolicy.resolve({ session })` 结果；之后改会话沙箱模式不会改变已启动进程的权限。
+- 日志重定向需要写入会话工作区：会话处于 `read-only` 文件沙箱时该写入可能被拒，服务器无法正常起/写日志。请用 `workspace-write`（或 `danger-full-access`）的 PTC 会话；目前没有为 `run_server` 单独提供 `sandbox_permissions` 升级参数。
+- 日志只会写到 `<workspace>/.dsh-pptc/logs/<server_id>.log`，不写入 job 的 output ring；因此 `job_output` 不返回日志。日志没有轮转 / 大小上限，由服务器代码自己控制输出量。
+- 没有 readiness 探针：`run_server` 启动后立即返回，`status` 是当时 job 的视图。验证服务器就绪请自己读日志、poll 端口或发请求。
+- `run_server` 不接收 `timeoutMs`；服务器的寿命由它的代码 / `stop_server` / job 取消 / 插件卸载 / 会话 teardown 决定。
+- 停止回收的默认等待上限 30 秒，超时会报错且**不** `jobs.remove`（任务仍在 `job_list`，可再试）。
+- job 与 server 记录是进程内状态：DSH 重启后 `.dsh-pptc` 下的脚本、日志还在，但旧 `server_id` 不能再用 `stop_server`；不提供跨重启的守护或自动重启。
+- 服务器 stdout/stderr 经过 shell 重定向追加。Windows 下依赖 PowerShell 的 `*>>`；POSIX 下用 `>> ... 2>&1`。live 实测只在 Windows 的 desktop profile 做过；bash 命令构造有单测但未在真实 Linux 宿主上冒烟。
+- 会话关闭时 `ctx.jobs` 的 owner teardown 调我们的 `cancel` 杀子进程；若取消期间子进程不退出，jobs 契约本身不保证强制。
+- 服务器 label 最多 120 字符并被压成单行。
+
+## 与其它工具的关系
+
+- `job_list` 能看到 `pptc-server` 类型的任务；`job_kill` 可以取消它（走我们的 `cancel`）。`job_output` 不会得到日志。
+- `tools.restrict` 约束的是继承来的工具绑定；四个 PTC 根入口始终直接可用。其它注册工具的 SDK 绑定仍受 scope 限制。
+- `run_module` 的 `projectContent` 委托内层 `run_code` 的投影以保留图像输出；`finalizeContent` 统一补 `Purpose:` 行（含错误结果）。

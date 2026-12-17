@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "持久化程序化工具调用",
+    "description": "在 DSH PTC 模式中与 run_code 平级新增 run_module、run_server、stop_server：把 JS 模块加载进持久 PTC 运行时，把长驻 Node 服务器注册为后台任务并把日志保存到工作区，停止时回收后台任务。"
+  }
+}

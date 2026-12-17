@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Persistent programmatic tool calling",
+    "description": "Adds run_module, run_server and stop_server beside run_code in DSH PTC mode: load JS modules into the persistent PTC runtime, run long-lived Node servers as background jobs with workspace logs, and stop them and reclaim their jobs."
+  }
+}

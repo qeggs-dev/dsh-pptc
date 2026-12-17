@@ -1,0 +1,104 @@
+# 开发与架构
+
+## 文件地图
+
+| 文件 | 职责 |
+| --- | --- |
+| `index.js` | Cordis 插件入口：动态解析 DSH 的 PTC 注册表模块；创建 `PtcToolRegistry`、三个新工具、复合 root；挂载 prompt section 与卸任清理 |
+| `lib/composite-root.js` | `createCompositeRoot`：提供四个 entry 的 root，`include(source)` 转发给内层 registry；`mountPptcRoot` 安装 root 与 `tools:ptc-only`/`tools:sdk` prompt section |
+| `lib/run-module-tool.js` | 从 `run_code` entry 派生 `run_module`：合并 schema，解析 module，生成 `globalThis[as] = await import(url)` 前缀后调用内层 `run_code` 的 `execute` |
+| `lib/module-program.js` | 纯函数：别名派生 / 校验，程序前缀生成 |
+| `lib/module-resolver.js` | 纯异步：内置模块、路径、URL、npm / 裸包解析，接 `dsh-lib-cache` |
+| `lib/server-program.js` | 纯函数：路径布局、bash/pwsh 引号转义、启动命令、子进程环境 |
+| `lib/server-manager.js` | `run_server` / `stop_server` 生命周期：`ctx.shell` 启动、`ctx.jobs.start/kill/wait/remove`、server 表、owner fence、卸载回收 |
+| `lib/server-tools.js` | `run_server` / `stop_server` 的 ToolDefinition（参数 schema、output schema、render） |
+| `lib/purpose.js` | `finalizeContent` 助手：给每次结果补 `Purpose: <description>` |
+| `lib/dsh-modules.js` | 从 `DSH_INSTALL_DIR` / `resourcesPath/app.asar` 锚点用 `createRequire` 解析 `@deepseek-ai/*`，`import(file URL)` |
+| `cordis.patch.yml` | bundle patch：按 `preset-ptc` row id 覆盖内置 PTC 预设，用 `@local/dsh-pptc` 替换 `tool-registry-ptc` |
+| `tests/*.test.mjs` | 合成数据 / 临时目录的 node:test 单测 |
+
+## 为什么是「复合 PTC 根」
+
+DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry` 的一个实例只暴露它自己的一个程序入口（名为 `run_code`），其余注册都变成程序内 SDK 绑定而不是可直接调用的工具。
+
+因此 `dsh-pptc` 不再挂第二层 root（会冲突），而是：
+
+1. 创建**一个**真正的 `PtcToolRegistry(ctx, { name: 'run_code', host: 'bound', config })`；不调用它的 `mountRoot()`（原版会把「`run_code` 是唯一直接工具」的 prompt 写死）。
+2. 用它的 `run_code` entry 作为程序 transport；`run_module` 是同一 transport 的包装（生成 module 前缀，再把 `execute` 直接委托给该 entry）。
+3. `run_server` / `stop_server` 是普通 Host ToolDefinition，直接注册为 root entries。
+4. `createCompositeRoot({ registry, entries: [runCode, runModule, runServer, stopServer] })` 实现 `ToolRegistry` 的 `get/getAll/include`；当 `ctx.tools.setRoot(root)` 调 `root.include(serviceRegistrations)` 时，转调 `PtcToolRegistry.include(source)`，于是 SDK 绑定与 `run_code` 原本完全一致（作用域过滤、限制、step pinning、日志都还在内层）。
+5. 自己安装两个 prompt section：`tools:ptc-only`（新文案，列出四个直接工具）与 `tools:sdk`（调用内层 registry 的 `renderSdk(toolStep)`）。
+
+`PtcToolRegistry.declaredBy(toolStep)` 仍可复用：`toolStep.declarations` 里就是 root 返回的同一批 entry 对象，`run_code` 一直声明着，因此 SDK section 逻辑照旧。
+
+### 为什么 run_module 直接调 entry.execute 可行
+
+`createRunCodeTransport` 返回的 ToolDefinition 的 `execute(args, exec)` 是 `defineTool` 验证后的闭包，捕获了 `toolName='run_code'`、runtime、pipeline、calls 状态机。把 `exec` 原样传进去意味着：
+
+- `stateOwner` 仍是同一个 `exec.agent` → 共享同一持久 REPL；
+- `exec.toolStep` 不变 → 该 step 的 SDK 绑定 pinning 一致；
+- `exec.callId/rootCallId` 不变 → dispatch 日志照旧记在 `run_module` 的调用树里；
+- `run_code` 的 `projectContent` 用 `exec` 作为 WeakMap key，所以图像输出仍能找到 inspections。
+
+代价是内层报错文案会用 `run_code` 的名字（例如 timeout 文案），不影响语义。
+
+## 服务依赖与容错
+
+- `inject = ['tools', 'systemPrompt', 'ptcRuntime']` 与内置 PTC root 一致；缺少时 Cordis 不激活插件。
+- `ctx.get('jobs')`、`ctx.get('shell')`、`ctx.get('sandboxPolicy')`、`ctx.get('workingDirectory')`、`ctx.get('libCache')` 都是惰性 `ctx.get` 读取：
+  - `run_server` / `stop_server` 没有 `ctx.jobs`（或 dsh-tool-jobs 的 controller）时给可读错误，并在 spawn 前就失败；
+  - 没有 `ctx.shell` 时 `run_server` 报错；
+  - 没有 `dsh-lib-cache` 时只有需要 npm/HTTP 的 `run_module` 调用报错，其余仍可用；
+  - `sandboxPolicy` 有则 resolve 后显式交给 `ctx.shell.resolve(...sandboxPolicy)`；
+  - `workingDirectory.ensure(exec.agent, exec.signal)` 得到会话 cwd，与 run_code 一致。
+
+## server 生命周期细节
+
+`run_server` 的顺序是：校验 → cwd → 生成 `server-<8hex>` id → 写 `.mjs` 与空日志 → `shell.resolve`/`shell.execute` 得 handle → `jobs.start` → 返回元数据。
+
+- `Jobs.start(...).run()` 返回 `{ cancel(reason) { handle.kill() }, done: handle.done.then(outcomeFromHandle) }`。
+- 若 `jobs.start` 抛错（没 controller、超限等），立即 `handle.kill()` 并以该错误拒绝调用；`servers` 表不留记录。
+- 自然退出：`handle.exitCode === 0` → `completed`；非 0 → `failed` + `exitCode`；`handle.status === 'killed'` → `killed`。
+- `stop_server`：`jobs.kill` → `jobs.wait(…, 30000)` → 仍 running/stopping 则报错；否则 `jobs.remove` → 从 server 表删除并返回 `{status:'stopped'}`。自然退出的记录同样可 remove。
+- 插件 effect disposal：对所有记录 `jobs.kill`，`await handle.done`，`await jobs.wait`，终态后 `jobs.remove`。
+- server 表以 serverId 键，`ownerId` 是 `exec.agent.id`（= SessionId）；`stop_server` 对不存在或 owner 不同的 id 返回同一句错误。
+
+## 更新内置 PTC 预设快照
+
+`cordis.patch.yml` 里的 `preset-ptc` 是以下文件的等价转换：
+
+`<DSH 安装>/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml`
+
+转换方式（DSH 0.3.0-rc.3 时）：
+
+1. 去掉开头注释，把 `- insert:` 的下一行开始的内容整体左移 4 个空格，变成顶层 `- id: preset-ptc ...` block；
+2. 把 `- id: tool-registry-ptc` / `name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `- id: dsh-pptc` / `name: '@local/dsh-pptc'`；
+3. 保持其余 `!!js` 行、config、顺序原样。
+
+改完务必在 DSH 里新开 PTC 会话确认四个入口都在，并跑单测。
+
+## 测试
+
+```sh
+node --test --test-isolation=none "tests/*.test.mjs"
+```
+
+单测全部使用 `os.tmpdir()` 临时工作区和合成对象（`tests/helpers.mjs` 的 FakeShell / FakeJobs / FakeHandle），不读写真实用户工作区，也不加载真实 DSH profile。
+
+覆盖点：复合 root 与 prompt section；module 别名派生 / 校验 / 程序生成；模块解析（内置、路径、URL、npm、bare）；`run_module` schema 合并、参数转发、projectContent、Purpose；server 路径/引号/命令；`run_server` 的 spawn/注册/失败清理/owner fence；`stop_server` 的 kill/wait/remove；自然退出；manager disposal。
+
+## 新增文件时的同步要求
+
+- 插件行为改动要加或改 `tests/*.test.mjs`；
+- `package.json` 的 `files` 要包含运行文件、`cordis.patch.yml`、locale、文档、icon；
+- `docs/` 里介绍用户可见行为；README 只留入口。
+
+## 打包
+
+```powershell
+pwsh -NoProfile -File packaging/build.ps1
+```
+
+产物在 `dist/`（gitignored）：`dsh-pptc-<version>.tgz`（`npm pack`，按 `package.json` 的 `files` 过滤）与
+`dsh-pptc-skill-<version>.zip`（根为 `dsh-pptc/`，含 `SKILL.md`、`references/`、`plugin/dsh-pptc-<version>.tgz`）。
+打包脚本把 npm cache 指到仓库 `.tmp/npm-cache`，以免在 workspace-write 沙箱下写不到用户级 npm cache。

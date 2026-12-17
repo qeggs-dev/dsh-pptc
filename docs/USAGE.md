@@ -1,0 +1,171 @@
+# 用法
+
+## PTC 模式里直接可调用的工具
+
+PTC 预设原本只把 `run_code` 一个入口直接给模型；其余工具都作为 SDK 函数藏在程序里的 `tools.*`。
+安装 dsh-pptc 后，根注册表同时暴露四个直接入口：
+
+| 工具 | 作用 |
+| --- | --- |
+| `run_code` | 与原版完全相同的 PTC 程序入口 |
+| `run_module` | 把 JS 模块加载进持久 PTC 运行时，然后可照常执行 TypeScript 程序 |
+| `run_server` | 把一段长驻 Node.js 程序注册为后台任务，日志追加到工作区文件 |
+| `stop_server` | 停掉 `run_server` 启动的服务器并回收后台任务 |
+
+它们四个都出现在模型可见的工具 schema 里。其余工具仍只能从 `run_code` / `run_module` 的程序中通过 SDK `tools.<name>(args)` 调用。
+
+三个新工具都要求必填 `description`（英文即可，5–10 词说明本次调用目的）。每个工具结果的第一段会以 `Purpose: <description>` 开头。
+
+## run_module
+
+参数与 `run_code` 相同：`code`（这里可选）、`description`（必填）、`timeoutMs`、`sandbox_permissions`、`justification` 等；另外多两个参数：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `module` | 是 | 要加载的模块：`node:` 内置模块、绝对路径、相对当前工作目录的路径、`file:` / `data:` URL、裸包名，或 `npm:<package>@<range>[/<file>]` |
+| `as` | 否 | 把模块命名空间挂到 `globalThis[as]` 的合法 JS 标识符；默认从模块名派生（`node:path` → `path`，`lodash@4` → `lodash`，`./my-lib.js` → `my_lib`） |
+| `code` | 否 | 加载模块之后要执行的 TypeScript 程序。与 `run_code` 的 `code` 完全同语义；省略时只加载模块并列出 export 键 |
+
+### 发生了什么
+
+`run_module` 把下面这样的前缀拼到你的 `code` 前面，然后**直接委托给真正的 `run_code` 入口**执行：
+
+```ts
+globalThis["path"] = await import("node:path");
+<你的 code>
+```
+
+因此：
+
+- 与 `run_code` 共享同一个持久 REPL 环境（`stateOwner` 是同一个 Agent）：同一会话里后续的 `run_code` 可以直接用这个全局别名，直到运行时被重置/释放。
+- 共享同一套 `tools.*` SDK、`inspect(...)` 输出、图像、超时预算、沙箱策略、审批、持久状态与子调用日志。
+- `timeoutMs`、`sandbox_permissions`、`justification` 会原样交给 `run_code` 执行。
+- 返回值的形状与 `run_code` 完全相同（`logs` + 可选 `outputTruncated` / `sandbox`）。
+
+### module 说明符怎么解析
+
+1. Node 内置模块（`node:path`、`fs` 等）原样使用；
+2. `file:`、`data:` URL 原样使用；`http(s)://` URL 经 `dsh-lib-cache` 下载缓存后变成 `file:` URL；
+3. 绝对路径、`./` / `../` 相对路径在宿主侧相对会话当前目录解析成 `file:` URL；
+4. `npm:<spec>` 经 `dsh-lib-cache` 的 npm 源解析并缓存（整包），返回缓存入口的 `file:` URL；
+5. 裸包名先尝试从会话工作目录的 `node_modules` 解析（`createRequire`）；失败后若 `dsh-lib-cache` 可用，再按 `npm:<spec>` 解析。
+
+`dsh-lib-cache` 是可选依赖：没有它时 `npm:` 与 HTTP(S) 模块会给出明确错误；本地路径、内置模块与工作区 node_modules 里的包仍可用。
+
+### 默认别名怎么来
+
+`node:path` → `path`；`lodash@4.17.21` → `lodash`；`@scope/pkg@1` → `pkg`；`./libs/my-tools.js` → `my_tools`；数字开头加 `_`。
+
+`as` 必须是合法 JS 标识符，且不能是 JS 保留字或运行时全局名（`tools`、`inspect`、`Image`、`console`、`globalThis`、`process`、`require`、`module`、`exports`、`__dirname`、`__filename`）。非法别名会在执行前拒绝。
+
+### 例子
+
+```ts
+// 加载内置模块并马上用
+run_module({
+  module: 'node:path',
+  as: 'path',
+  code: 'inspect(path.basename("/a/b.txt"))',
+  description: 'Load path and inspect a basename',
+})
+
+// 加载 npm 库（需要 dsh-lib-cache），然后之后直接 run_code 使用 lodash
+run_module({ module: 'npm:lodash@4', as: 'lodash', description: 'Load lodash into the PTC runtime' })
+// 之后的 run_code 里可写：inspect(lodash.chunk([1,2,3,4], 2))
+
+// 从工作区文件加载一个 ESM 模块；code 省略时返回 export 键
+run_module({ module: './libs/math-tools.mjs', as: 'mathTools', description: 'Load local math tools' })
+```
+
+模块解析后由 Node 的 `import()` 执行并缓存（Node 语义：同一个 URL 再 import 得到同一个命名空间实例）。所以在会话内重复加载同 URL 不会重新执行模块顶层；重置运行时状态后需重新加载。
+
+## run_server
+
+参数：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `code` | 是 | 长驻的 Node.js **ESM** 程序源码（`.mjs`，允许顶层 `await`）。不能是 TypeScript；也**不提供** `tools` SDK / `inspect` 这些 PTC 程序全局 |
+| `description` | 是 | 本次调用的目的；默认同时作为后台任务 label 的主体 |
+| `label` | 否 | 给 `job_list` 显示的一行短标签；默认用 `description`；最终 label 以 `[<server_id>] ` 前缀且最多 120 字符 |
+
+### 发生了什么
+
+1. 在 `<会话工作区>/.dsh-pptc/servers/<server_id>.mjs` 写入 `code`；
+2. 通过 `ctx.shell`（保留当前会话的文件沙箱策略）在会话工作目录启动 Node 进程。Electron 宿主下会给子进程 `ELECTRON_RUN_AS_NODE=1`；
+3. 用 shell 的追加重定向把该进程的 stdout 与 stderr 追加到 `<会话工作区>/.dsh-pptc/logs/<server_id>.log`；**日志不会作为 `run_server` 的返回值**；
+4. 用 `ctx.jobs.start` 注册 kind 为 `pptc-server` 的后台任务，owner 是当前会话；`toolCall` 记录本次调用身份；
+5. 立即返回元数据：
+
+```json
+{
+  "server_id": "server-1a2b3c4d",
+  "job_id": "pptc-server-<16 位短 uuid>",
+  "status": "running",
+  "log_path": "<workspace>/.dsh-pptc/logs/server-1a2b3c4d.log",
+  "script_path": "<workspace>/.dsh-pptc/servers/server-1a2b3c4d.mjs"
+}
+```
+
+`server_id` 是稳定、可见、每次会话内唯一的 id，用 `stop_server` 时要传它。`job_id` 是 `job_list` / `job_output` / `job_kill` 看到的那个任务 id。
+
+### 日志与后台任务
+
+- 读日志用普通 `read` / `grep` 工具读 `log_path`。日志文件在工作区内，跨 DSH 重启仍在。
+- 后台任务会出现在 `job_list`；它的 output ring 不接收日志（日志只在文件里），所以 `job_output` 看到的是空输出。
+- 进程自然退出时：退出码 0 → job `completed`；非 0 → job `failed`（带 `exit code: N` detail）。`dsh-tool-jobs` 的完成通知照常发送（没有内联输出）。
+- 如果 `job_kill` 或会话 teardown 取消了这个 job，我们的 `cancel` 会杀掉子进程。
+- 日志追加写，不做轮转。文件名就是 server_id，脚本和日志都留在 `.dsh-pptc/` 下。
+
+### 例子
+
+```ts
+const { server_id, log_path } = run_server({
+  code: `
+import http from 'node:http'
+const server = http.createServer((_req, res) => res.end('ok'))
+server.listen(0, '127.0.0.1', () => console.log(JSON.stringify(server.address())))
+`,
+  description: 'Start a synthetic HTTP echo server',
+})
+// 用 read 工具读 log_path，找到实际端口。
+// 之后：stop_server({ server_id, description: 'Stop the synthetic HTTP server' })
+```
+
+## stop_server
+
+参数：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `server_id` | 是 | `run_server` 返回的 server_id |
+| `description` | 是 | 本次调用的目的 |
+
+它只允许当前会话停自己名下的服务器（owner 是当前 Agent 的 SessionId）。流程：
+
+1. 若 job 在 `running` / `stopping`：`ctx.jobs.kill(job_id, owner, 'stop_server')` 触发我们的 `cancel` → `handle.kill()`；
+2. `ctx.jobs.wait(...)` 等到终态（默认最多 30 秒；超时抛错且不删任务）；
+3. `ctx.jobs.remove(...)` 把已终结的 job 从 `job_list` 移除（回收后台任务）；
+4. 从插件内存的 server 表删除该 server，返回 `{ server_id, job_id, status: 'stopped', log_path, script_path }`。
+
+自然退出但尚未回收的任务也可以再调用 `stop_server`：它会直接 `remove` 这个已终结的 job，不再 kill。
+未知的或别的会话的 server_id 一律报 `no server with id "..." belongs to this session`。
+
+## 生命周期与清理
+
+- 插件卸载 / 预设重载时，会先对每个仍登记的 server 调 `ctx.jobs.kill`，等终态后 `jobs.remove`；
+- 会话关闭时 `ctx.jobs` 会做 owner teardown，经我们的 `cancel` 杀子进程；
+- 服务器自然退出后，后台任务记录仍留在 `job_list`，直到用 `stop_server`（或 `job_kill` 后 `stop_server`）回收；
+- DSH 重启后，`.dsh-pptc/` 下的脚本与日志还在，但插件内存中的 server 记录与 job 记录消失，不能再 `stop_server` 旧 id。
+
+## 配置
+
+`dsh-pptc` 接收与 `@deepseek-ai/dsh-tool-registry-ptc` 相同的配置 schema，可在 preset 的 `dsh-pptc` 行加 `config`：
+
+```yaml
+config:
+  maxSubCallsPerMinute: 1024
+  maxParallelSubCalls: 10
+```
+
+这两个值原样交给内层 `PtcToolRegistry`，控制 `run_code` / `run_module` 程序的子调用预算与并发。

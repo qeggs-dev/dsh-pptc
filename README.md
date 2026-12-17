@@ -1,0 +1,43 @@
+# dsh-pptc
+
+**Persistent Programmatic Tool Calling**：给 DeepSeek Harness 的 **PTC 模式** 增加三个与 `run_code` 平级的直接工具。
+
+- `run_module` — 把 JavaScript 模块 / npm 库带进 PTC 的持久运行时，然后可照常执行一段程序
+- `run_server` — 持续运行一段 Node.js 程序，注册为 DSH 后台任务，stdout/stderr 写入工作区日志而不直接返回
+- `stop_server` — 停止服务器并把对应后台任务回收
+
+## 安装
+
+本包是 DSH bundle（`@local/dsh-pptc`，要求 DSH `0.3.0-rc.3` 或兼容的 `0.3.x`）。
+
+1. 在 **Plugins → Add plugin** 里选择本目录（或打包好的 `.tgz`）；
+   或调用 `plugin_manager` 的 `install_bundle`，`target` 指向本目录的绝对路径。
+2. 确认安装结果 `application: applied`。bundle patch 会按 Loader row id 覆盖 `preset-ptc`，把其中的
+   `tool-registry-ptc` 行换成 `dsh-pptc`。**已打开的 PTC 会话仍用旧预设版本**，请新开一个 PTC 会话。
+3. 新会话直接可调用的工具应为：`run_code`、`run_module`、`run_server`、`stop_server`。
+
+卸载：`plugin_manager` `remove_bundle` target `@local/dsh-pptc`；覆盖层移除后内置 `ptc` 预设恢复原样。
+
+## 快速开始
+
+- 加载内置模块并执行程序：`run_module({ module: "node:path", as: "path", description: "Load path for a basename demo", code: "inspect(path.basename('/a/b.txt'))" })`
+- 加载 npm 库（有 `dsh-lib-cache` 时）：`run_module({ module: "npm:lodash@4", as: "lodash", description: "Load lodash", code: "inspect(lodash.chunk([1,2,3,4], 2))" })`
+- 启动长驻程序：`run_server({ code: "...你的 Node ESM 程序...", description: "Serve synthetic HTTP requests" })`，看返回的 `log_path`，用 `stop_server({ server_id: "...", description: "Stop the synthetic server" })` 结束并回收任务。
+
+## 文档索引
+
+- [完整用法（参数、返回、例子）](docs/USAGE.md)
+- [边界与已知限制](docs/BOUNDARIES.md)
+- [验证步骤](docs/VERIFICATION.md)
+- [开发与架构](docs/DEVELOPMENT.md)
+- [给 Agent 的安装与验收 skill](SKILL.md)
+
+## 环境要求
+
+- DSH `0.3.0-rc.3`（`engines.dsh: ^0.3.0-rc.3`），并且 PTC 预设已启用。
+- PTC 预设自带的 `ptcRuntime`、`tools`、`systemPrompt`、`tool-jobs`（`ctx.jobs`）与 shell 执行器。
+- 可选：`dsh-lib-cache`，用于 `npm:` / HTTP(S) 模块地址。
+
+## 许可证
+
+[MIT](LICENSE) © Qeggs
