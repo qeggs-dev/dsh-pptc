@@ -91,3 +91,4 @@ run_server({
 - 不再覆盖内置 `preset-ptc`：`cordis.patch.yml` 仅用另一条顶层 `- insert:` 注册 `preset-pptc`（preset id `pptc`、显示名 `PPTC`、order 4），plugins 是官方 PTC 0.3.0-rc.4 列表的逐项副本，只把 `tool-registry-ptc` 换成 `dsh-pptc`。
 - `node --test --test-isolation=none "tests/*.test.mjs"` → **50/50 通过**。新增 `tests/preset.test.mjs` 两项：断言没有 preset-ptc override、存在独立 preset-pptc；断言 PPTC 列表完整且含 dsh-pptc 根、不含 tool-registry-ptc。
 - 通过 plugin_manager 提示完成重启流程后，`list_agent_presets`：`Agent presets: 6 declared`；原 `ptc` 为 1 tools（只有 `run_code`），新增 `pptc — PPTC: 4 tools`（`run_code, run_module, run_server, stop_server`）。旧会话仍使用启动时的 `ptc` 修订（当前会话 system reminder 只允许 direct `run_code`）。新会话需选择 **PPTC** 预设才有四个直接入口。
+- 随后在主会话调用 `switch_agent_preset({id:'pptc'})`：返回 “Switched this session's main Agent Preset from "ptc" to "pptc" (PPTC). 4 tools are available now; 3 added, 0 removed.”，preset-switch notice 的 tools now available 为 `run_code, run_module, run_server, stop_server`——新 PPTC 预设的四工具在真实会话生效。
