@@ -2,8 +2,7 @@
 
 ## PTC 模式里直接可调用的工具
 
-PTC 预设原本只把 `run_code` 一个入口直接给模型；其余工具都作为 SDK 函数藏在程序里的 `tools.*`。
-安装 dsh-pptc 后，根注册表同时暴露四个直接入口：
+内置 PTC 预设只把 `run_code` 一个入口直接给模型；其余工具都作为 SDK 函数藏在程序里的 `tools.*`。本插件**不改写内置 PTC**，而是注册一个独立的 **PPTC** 预设（Loader row `preset-pptc`、preset id `pptc`、显示名 `PPTC`、order 4），将官方 PTC 的插件表复制一份并把工具根换成 `dsh-pptc`。新开一个选择 **PPTC** 预设的会话后，根注册表同时暴露四个直接入口（原版 PTC 仍只有 `run_code`）：
 
 | 工具 | 作用 |
 | --- | --- |
@@ -35,7 +34,7 @@ PTC 预设原本只把 `run_code` 一个入口直接给模型；其余工具都�
 - 官方「轨迹」标签的 `dsh-client-ui-trajectory` 把 program 工具写死为 `run_code` / `cua_run_code`。本插件在客户端启动后（`ctx.modules` 服务就绪、boot 同步结束后）对它的**内存 factory** 做一次定向源码补丁，不改磁盘上的 DSH 安装文件；`stop_server` 无源码，仍是普通工具行。
 - `run_module`、`run_server` 加入 `isProgramTool` 后，轨迹列表的行摘要按 `run_code` 同一规则显示为工具名 + `description`（不再直接展示原始 JSON 参数）；点开记录进入 Inspector 后出现「代码 / 结果 / Schema / 计时」标签，源码由官方 Shiki `CodeBlock` 渲染并随亮暗主题着色。
 - `run_server` 的 `code` 是 JavaScript ESM，但用 TypeScript grammar 着色（与 `run_code` 同一 Shiki 语法，JS 是 TS 子集）；没有 `code` 的 `run_module`（只加载模块）也可识别为 program 行并显示 description（代码 tab 为空）。
-- 补丁只接受已适配的 `dsh-client-ui-trajectory` 0.3.0-rc.3 编译文本；不匹配时跳过并 `console.warn`，原轨迹 UI 不受影响。
+- 补丁只接受已适配的 `dsh-client-ui-trajectory` 0.3.0-rc.4 编译文本；不匹配时跳过并 `console.warn`，原轨迹 UI 不受影响。
 
 ## run_module
 
@@ -181,7 +180,7 @@ server.listen(0, '127.0.0.1', () => console.log(JSON.stringify(server.address())
 
 ## 配置
 
-`dsh-pptc` 接收与 `@deepseek-ai/dsh-tool-registry-ptc` 相同的配置 schema，可在 preset 的 `dsh-pptc` 行加 `config`：
+`dsh-pptc` 接收与 `@deepseek-ai/dsh-tool-registry-ptc` 相同的配置 schema，可在 PPTC 预设的 `dsh-pptc` 行加 `config`：
 
 ```yaml
 config:

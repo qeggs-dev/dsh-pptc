@@ -15,7 +15,7 @@
 | `client.js` | 浏览器半：向 `tool.call.toolview` 注册三个 keyed view，显示可展开源码/输出/服务器元数据，并收起折叠态子调用 |
 | `lib/purpose.js` | `finalizeContent` 助手：给每次结果补 `Purpose: <description>` |
 | `lib/dsh-modules.js` | 从 `DSH_INSTALL_DIR` / `resourcesPath/app.asar` 锚点用 `createRequire` 解析 `@deepseek-ai/*`，`import(file URL)` |
-| `cordis.patch.yml` | bundle patch：按 `preset-ptc` row id 覆盖内置 PTC 预设，用 `@qeggs-dev/dsh-pptc` 替换 `tool-registry-ptc` |
+| `cordis.patch.yml` | bundle patch：insert 独立 `preset-pptc`（preset id `pptc`、name `PPTC`、order 4）；其 plugins 是官方 `ptc` 的快照副本，只把 `tool-registry-ptc` 换成 `dsh-pptc`；**不覆盖内置 `preset-ptc`** |
 | `tests/*.test.mjs` | 合成数据 / 临时目录的 node:test 单测 |
 
 ## 为什么是「复合 PTC 根」
@@ -77,19 +77,20 @@ DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry`
 - 插件 effect disposal：对所有记录 `jobs.kill`，`await handle.done`，`await jobs.wait`，终态后 `jobs.remove`。
 - server 表以 serverId 键，`ownerId` 是 `exec.agent.id`（= SessionId）；`stop_server` 对不存在或 owner 不同的 id 返回同一句错误。
 
-## 更新内置 PTC 预设快照
+## 更新 PPTC 预设快照
 
-`cordis.patch.yml` 里的 `preset-ptc` 是以下文件的等价转换：
+`cordis.patch.yml` 里 `preset-pptc.config.plugins` 是以下文件 `config.plugins` 的快照副本：
 
 `<DSH 安装>/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml`
 
-转换方式（DSH 0.3.0-rc.3 时）：
+维护方式（DSH 0.3.0-rc.4 时；用 `yaml` 解析官方文件确认与原版列表相等后再写回）：
 
-1. 去掉开头注释，把 `- insert:` 的下一行开始的内容整体左移 4 个空格，变成顶层 `- id: preset-ptc ...` block；
-2. 把 `- id: tool-registry-ptc` / `name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `- id: dsh-pptc` / `name: '@qeggs-dev/dsh-pptc'`；
-3. 保持其余 `!!js` 行、config、顺序原样。
+1. 保留官方 `ptc.patch.yml` 中 `config.plugins` 的完整列表与顺序（含 `!!js` 表达式、空白/段落文本）；
+2. 只把 `          - id: tool-registry-ptc` / `            name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `          - id: dsh-pptc` / `            name: '@qeggs-dev/dsh-pptc'`；
+3. 放到 `preset-pptc.config.plugins` 下（整个 preset 行在 `- insert:` 里，因此每个子项比官方多 4 个空格缩进）；不要动内置 `preset-ptc`；
+4. 改完在 DSH 里确认预设列表仍有 `PTC` 且新增 `PPTC`，新建 PPTC 会话确认四个入口都在，并跑单测。
 
-改完务必在 DSH 里新开 PTC 会话确认四个入口都在，并跑单测。
+回归测试 `tests/preset.test.mjs` 断言：patch 没有 `preset-ptc` override、`preset-pptc` 是顶层 insert、包含 `id: dsh-pptc` 根且不含 `tool-registry-ptc`。
 
 ## 测试
 

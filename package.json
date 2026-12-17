@@ -1,8 +1,8 @@
 {
   "name": "@qeggs-dev/dsh-pptc",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Persistent Programmatic Tool Calling for DeepSeek Harness PTC mode: run_module, run_server and stop_server beside run_code, with expandable dedicated UI toolviews.",
+  "description": "Persistent Programmatic Tool Calling for DeepSeek Harness: a separate PPTC preset adds run_module, run_server and stop_server beside run_code, with expandable dedicated UI and Trajectory views.",
   "author": "Qeggs",
   "license": "MIT",
   "keywords": [

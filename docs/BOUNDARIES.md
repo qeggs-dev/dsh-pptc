@@ -2,12 +2,12 @@
 
 ## 版本与组合
 
-- 本插件针对并实测于 DSH **0.3.0-rc.3** 的 `@deepseek-ai/dsh-tool-registry-ptc`。它复用该包公开导出的 `PtcToolRegistry` 类（并依赖其 `get` / `renderSdk` / `declaredBy` / `include` 行为）；DSH 升级若改这些 API，需要同步适配。
-- 它只改变 `ptc` 预设：bundle patch 按 row id `preset-ptc` 覆盖整个声明，用的是 `@deepseek-ai/dsh-web-app` 0.3.0-rc.3 的 `presets/ptc.patch.yml` 快照（只把 `tool-registry-ptc` 行换成 `dsh-pptc`）。**DSH 升级带来的内置 ptc 预设改动不会自动合并进这里**；需要按 [DEVELOPMENT.md](DEVELOPMENT.md) 重新生成 `cordis.patch.yml`。
-- 如果用户或别的 bundle 在更晚的 patch 层也覆盖 `preset-ptc`，最后写入生效：用户自定义会整体替换 `config`（可能把 `dsh-pptc` 换掉）。安装后请确认新 PTC 会话出现四个直接工具。
-- 已存在的 PTC 会话在安装时仍保留旧插件修订（DSH 的预设修订语义）。**必须新开 PTC 会话**才能看到新工具。
-- 卸载时 bundle patch 一并移除，内置 `ptc` 预设恢复原样。
-- 该插件只提供 PTC 路径；标准/其它预设不受影响。
+- 本插件针对并实测于 DSH **0.3.0-rc.4** 的 `@deepseek-ai/dsh-tool-registry-ptc`。它复用该包公开导出的 `PtcToolRegistry` 类（并依赖其 `get` / `renderSdk` / `declaredBy` / `include` 行为）；DSH 升级若改这些 API，需要同步适配。
+- 它**不改写内置 `ptc` 预设**：bundle patch 只 insert 独立的 `preset-pptc` row（preset id `pptc`、显示名 `PPTC`、order 4），其 plugins 是 `@deepseek-ai/dsh-web-app` 0.3.0-rc.4 的 `presets/ptc.patch.yml` 快照副本，只把 `tool-registry-ptc` 行换成 `dsh-pptc`。**DSH 升级带来的内置 PTC 预设改动不会自动合并进 PPTC 副本**；需要按 [DEVELOPMENT.md](DEVELOPMENT.md) 重新生成 `cordis.patch.yml`。
+- 如果用户或别的 bundle 也定义了 `preset-pptc` / preset id `pptc`，后层覆盖或同名冲突可能影响新增的 PPTC 预设；安装后请确认预设列表同时有 `PTC` 与 `PPTC`，并在新 PPTC 会话出现四个直接工具。官方 `preset-ptc` 的覆盖不会影响 PPTC。
+- 已存在的旧预设会话保留旧插件修订（DSH 的预设修订语义）。**必须新开一个选择 PPTC 的会话**才能看到新工具；原版 PTC 会话仍只有 `run_code`。
+- 卸载时 bundle patch 一并移除，独立 `PPTC` 预设消失，内置 `ptc` 始终保持原样。
+- 该插件只提供 `PPTC` 预设；standard / chat / minimal / cordis 与内置 ptc 不受影响。
 
 ## run_module
 
@@ -24,7 +24,7 @@
 - `code` 是 **纯 Node.js ESM**（`.mjs`）：不是 TypeScript，不能直接用 `tools.*` SDK、`inspect`、PTC 持久全局变量；用 `console.log` / `console.error` / `window` 之类普通 Node API。
 - 服务器是单独的子进程，**不是**同一持久 REPL。它与 `run_code` 的 `inspect`/`tools` 不共享；需要交互就用网络、文件或端口。
 - 文件沙箱沿用 spawn 当时的 `ctx.sandboxPolicy.resolve({ session })` 结果；之后改会话沙箱模式不会改变已启动进程的权限。
-- 日志重定向需要写入会话工作区：会话处于 `read-only` 文件沙箱时该写入可能被拒，服务器无法正常起/写日志。请用 `workspace-write`（或 `danger-full-access`）的 PTC 会话；目前没有为 `run_server` 单独提供 `sandbox_permissions` 升级参数。
+- 日志重定向需要写入会话工作区：会话处于 `read-only` 文件沙箱时该写入可能被拒，服务器无法正常起/写日志。请用 `workspace-write`（或 `danger-full-access`）的 PPTC 会话；目前没有为 `run_server` 单独提供 `sandbox_permissions` 升级参数。
 - 日志只会写到 `<workspace>/.dsh-pptc/logs/<server_id>.log`，不写入 job 的 output ring；因此 `job_output` 不返回日志。日志没有轮转 / 大小上限，由服务器代码自己控制输出量。
 - 没有 readiness 探针：`run_server` 启动后立即返回，`status` 是当时 job 的视图。验证服务器就绪请自己读日志、poll 端口或发请求。
 - `run_server` 不接收 `timeoutMs`；服务器的寿命由它的代码 / `stop_server` / job 取消 / 插件卸载 / 会话 teardown 决定。
