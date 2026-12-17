@@ -97,6 +97,7 @@ test('client module loads through __ModuleLoader__ and registers exactly the thr
   assert.equal(definition.id, '@qeggs-dev/dsh-pptc')
   assert.ok(mod.inject.includes('slots'))
   assert.ok(mod.inject.includes('locale'))
+  assert.ok(mod.inject.includes('modules'))
 
   const events = { locales: [], registrations: [], injections: [] }
   const ctx = {
@@ -311,4 +312,22 @@ test('installStyles creates one style element and its cleanup removes it', () =>
   assert.equal(created.textContent, mod.__test.CSS)
   dispose()
   assert.equal(created.removed, true)
+})
+
+test('trajectory program patch extends the shipped isProgramTool/codeProgram source precisely', () => {
+  const { mod } = loadClient()
+  const q = String.fromCharCode(96)
+  const source = [
+    'function isProgramTool(name){return name===' + q + 'run_code' + q + '||name===' + q + 'cua_run_code' + q + '}',
+    'function codeProgram(cell){const args=parseRecord(cell.inputDetail);if(typeof args?.code!==' + q + 'string' + q + ')return void 0;return {language:recordedLanguage(cell.schemaDetail)}}',
+  ].join('')
+  const patched = mod.__test.patchTrajectoryProgramFactory(source)
+  assert.ok(patched !== null)
+  assert.ok(patched.includes(q + 'run_module' + q))
+  assert.ok(patched.includes(q + 'run_server' + q))
+  assert.ok(patched.includes('args.code=' + q + q))
+  assert.ok(patched.includes('cell.toolName===' + q + 'run_server' + q + '?' + q + 'typescript' + q))
+  assert.ok(!patched.includes('function isProgramTool(name){return name===' + q + 'run_code' + q + '||name===' + q + 'cua_run_code' + q + '}'))
+  assert.equal(mod.__test.patchTrajectoryProgramFactory('not the supported build'), null)
+  assert.equal(mod.__test.patchTrajectoryProgramFactory(patched), null)
 })

@@ -64,6 +64,7 @@ DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry`
 - `output.presentationMeta`: `run_module` 返回 `{module, alias}`，server 工具返回整个结果对象；客户端读 `block.meta`，不解析结果文本。
 - 测试：`tests/client.test.mjs` 用 `node:vm` 执行 client.js，stub `window.__ModuleLoader__`/React hooks 后真实调用组件，覆盖注册、折叠/展开、元数据、日志链接、错误态与样式注入。
 - 语法高亮：`tokenizeCode(code)` 返回逐行 `{kind,text}` tokens（keyword/string/comment/number/constant/function/punctuation/plain），`codeBlock` 把它们渲染成带 `pptc-tok-*` class 的 span（CSS 颜色引用 `--shiki-token-*` 宿主变量）。支持单/双引号字符串、跨行模板字符串、块注释、常见 JS/TS 关键字与调用名。`tests/client.test.mjs` 覆盖 token 分类、跨行稳定性和 `--shiki-token-*` CSS。
+- 轨迹页程序化展示：`patchTrajectoryProgramFactory(source)` 是纯函数（单测传入含三个原版签名的合成源码），成功时把 `isProgramTool` 扩到 `run_module`/`run_server`、允许无 code 的 `run_module`、把 `run_server` 的 `language` 固定为 `typescript`；`installTrajectoryProgramPatch(ctx)` 等 `ctx.modules.entries.state.getSnapshot().syncing === false` 后，读取 `factories` 中官方 trajectory 的 `factory.toString()`，用 `new Function('return (' + patchedSource + ')')()` 生成 patched factory；先 `modules.invalidate(id, rev)`，再 `window.__ModuleLoader__.load({...registered.manifest, factory})`，并临时把 `entries.index.invalidateForReplacement` 设空以阻止 `entries.reload` 重新下载官方 bundle；`await entries.reload(id, rev)` 完成旧 fiber teardown + 新 apply（slot 重新注册、轨迹快照重建）。`finally` 恢复该内部方法。`apply` 用 `ctx.effect` 调度安装器，因此 inject 里加了 `modules`。
 
 ## server 生命周期细节
 

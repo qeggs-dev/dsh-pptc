@@ -490,6 +490,59 @@ window.__ModuleLoader__.load({
       return StartedPptcToolView(props)
     }
 
+    const TRAJECTORY_MODULE_ID = '@deepseek-ai/dsh-client-ui-trajectory'
+    const TRAJECTORY_PROGRAM_PATCH_REV = 'dsh-pptc-trajectory-programs-v1'
+
+    /**
+     * Extend the shipped Trajectory code inspector to understand dsh-pptc program tools.
+     * The upstream module has no program-tool registry (isProgramTool is a closed literal
+     * check), so the in-memory factory source is patched at runtime. Returns null when the
+     * exact supported build shape is not present; no file on disk is changed.
+     */
+    function patchTrajectoryProgramFactory(source) {
+      if (typeof source !== 'string') return null
+      const oldProgram = 'function isProgramTool(name){return name===\`run_code\`||name===\`cua_run_code\`}'
+      const newProgram = 'function isProgramTool(name){return name===\`run_code\`||name===\`cua_run_code\`||name===\`run_module\`||name===\`run_server\`}'
+      const oldGuard = 'const args=parseRecord(cell.inputDetail);if(typeof args?.code!==\`string\`)return void 0;'
+      const newGuard = 'const args=parseRecord(cell.inputDetail);if(typeof args?.code!==\`string\`){if(cell.toolName===\`run_module\`&&args&&args.code===void 0)args.code=\`\`;else return void 0;}'
+      const oldLanguage = 'language:recordedLanguage(cell.schemaDetail)'
+      const newLanguage = 'language:cell.toolName===\`run_server\`?\`typescript\`:recordedLanguage(cell.schemaDetail)'
+      if (!source.includes(oldProgram) || !source.includes(oldGuard) || !source.includes(oldLanguage)) return null
+      return source.replace(oldProgram, newProgram).replace(oldGuard, newGuard).replace(oldLanguage, newLanguage)
+    }
+
+    async function installTrajectoryProgramPatch(ctx) {
+      const modules = ctx.modules
+      if (modules === undefined || modules.entries === undefined || modules.factories === undefined || modules.loadCache === undefined) return false
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        const state = modules.entries.state !== undefined && typeof modules.entries.state.getSnapshot === 'function' ? modules.entries.state.getSnapshot() : null
+        if (modules.loadCache.has(TRAJECTORY_MODULE_ID) && modules.factories.has(TRAJECTORY_MODULE_ID)
+          && modules.entries.managed !== undefined && modules.entries.managed.has(TRAJECTORY_MODULE_ID)
+          && state !== null && state.syncing === false) break
+        if (attempt === 119) return false
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      const registered = modules.factories.get(TRAJECTORY_MODULE_ID)
+      if (registered === undefined || typeof registered.factory !== 'function' || registered.manifest === undefined) return false
+      const patchedSource = patchTrajectoryProgramFactory(Function.prototype.toString.call(registered.factory))
+      if (patchedSource === null) return false
+      const entries = modules.entries
+      if (typeof entries.reload !== 'function' || entries.index === undefined || typeof entries.index.invalidateForReplacement !== 'function') return false
+      const descriptor = Object.getOwnPropertyDescriptor(entries.index, 'invalidateForReplacement')
+      if (descriptor !== undefined && descriptor.writable === false) return false
+      if (typeof window === 'undefined' || window.__ModuleLoader__ === undefined || typeof window.__ModuleLoader__.load !== 'function') return false
+      const patchedFactory = new Function('return (' + patchedSource + ')')()
+      entries.index.invalidateForReplacement = () => {}
+      try {
+        modules.invalidate(TRAJECTORY_MODULE_ID, TRAJECTORY_PROGRAM_PATCH_REV)
+        window.__ModuleLoader__.load(Object.assign({}, registered.manifest, { factory: patchedFactory }))
+        await entries.reload(TRAJECTORY_MODULE_ID, TRAJECTORY_PROGRAM_PATCH_REV)
+        return true
+      } finally {
+        if (descriptor !== undefined) Object.defineProperty(entries.index, 'invalidateForReplacement', descriptor)
+      }
+    }
+
     function installStyles(doc) {
       if (doc === undefined || doc === null) return () => {}
       let style = typeof doc.getElementById === 'function' ? doc.getElementById(STYLE_ID) : null
@@ -504,10 +557,19 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'modules'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, MESSAGES), 'dsh-pptc: locale')
         if (typeof document !== 'undefined') ctx.effect(() => installStyles(document), 'dsh-pptc: toolview styles')
+        if (ctx.modules !== undefined && typeof ctx.effect === 'function') {
+          ctx.effect(() => {
+            let cancelled = false
+            installTrajectoryProgramPatch(ctx).then((applied) => {
+              if (!applied && !cancelled) console.warn('dsh-pptc: Trajectory program inspector enhancement was not applied (unsupported dsh-client-ui-trajectory build)')
+            }, (error) => { if (!cancelled) console.warn('dsh-pptc: Trajectory program inspector enhancement failed', error) })
+            return () => { cancelled = true }
+          }, 'dsh-pptc: Trajectory program inspector')
+        }
         ctx.slots.inject(SLOT, () => {
           const undo = []
           for (const toolName of TOOL_NAMES) {
@@ -521,6 +583,7 @@ window.__ModuleLoader__.load({
         PptcToolView, StartedPptcToolView, PreparingPptcToolView,
         parseArgs, resultText, stateOf, dataFromBlock, metaOf, toolIcon, installStyles,
         tokenizeCode, sharedSubCallActivity, toolActivity, TOOL_ACTIVITIES,
+        patchTrajectoryProgramFactory, installTrajectoryProgramPatch, TRAJECTORY_MODULE_ID,
       },
     }
   },

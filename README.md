@@ -6,6 +6,7 @@
 - `run_server` — 持续运行一段 Node.js 程序，注册为 DSH 后台任务，stdout/stderr 写入工作区日志而不直接返回
 - `stop_server` — 停止服务器并把对应后台任务回收
 - 聊天 UI 里有与官方 `run_code` 同风格的可展开专用卡片：折叠时只显示摘要并收起子调用，展开后显示带行号的语法高亮源码（可复制）、模块别名 / 服务器 ID / 日志路径（可打开文件预览）与输出；`run_module` 调用了子工具时，标题会显示官方同款活动名（如 `glob` → 「查找文件」）
+- 官方「轨迹」视图里，`run_module` 与 `run_server` 记录也按 `run_code` 的 program 行规则显示名称 + description；点开后有「代码」tab 的宿主 Shiki 高亮源码（`run_server` 的 JavaScript ESM 用 TypeScript grammar）以及「结果 / Schema / 计时」标签
 
 ## 安装
 
