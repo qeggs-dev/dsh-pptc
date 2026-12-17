@@ -77,4 +77,5 @@ run_server({
 
 - 新增 `tokenizeCode` 语法高亮（`pptc-tok-*` → `--shiki-token-*`）与 `sharedSubCallActivity` 活动标题（`glob`/`grep` → 「查找文件」等）。
 - `node --test --test-isolation=none "tests/*.test.mjs"` → **47/47 通过**。新增 3 项客户端测试分别覆盖：共享子工具活动的折叠标题（单个 / 多个 / 混合 / 未知）、展开后 keyword/string/comment/number/function/punctuation token span 与 shiki CSS、跨行块注释/模板字符串的文本保真。
-- 已提交并推送 `27cd089`（0.1.1）。**实机页面复验尚待重载**：`ui_restart` 的审批卡在 15 秒内超时（两次），`get_access_token` 审批也超时，所以页面仍运行旧 client.js。待批准重载/刷新后确认：`.pptc-tok-*` 有实际颜色，`run_module` 调 `tools.glob` 后标题为「查找文件」且展开后子工具行可见。
+- 已提交并推送 `27cd089`（0.1.1）与 `55b6d1e`。申请 10 分钟 access-token（`ui_restart` + `developer_console`）后 `ui_restart` 成功，`__DSH_BOOT__.entries` 的 `@qeggs-dev/dsh-pptc` rev 更新为 `2aabf8e9c44e`。
+- 重载后实机复验（既有 smoke 会话的 `run_module` 中带一次 `tools.glob` 子调用）：折叠 header 的 `data-activity=search`，文本为「查找文件 / Load path and run a glob smoke subcall / pptc_smoke_path」；展开后 `data-pptc-open=true`，共测得 30 个 `pptc-tok-*` span，computed color：keyword `rgb(214,51,108)`、function `rgb(103,65,217)`、string `rgb(47,158,68)`、punctuation `rgb(73,80,87)`（来自 `--shiki-token-*`）；该调用的 `[data-subcalls]` 可见，文本为「查找文件 / dsh_plugins/dsh-pptc/package.json」→ **子工具行确实显示**。随后切回主会话。
