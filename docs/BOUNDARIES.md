@@ -2,8 +2,8 @@
 
 ## 版本与组合
 
-- 本插件针对并实测于 DSH **0.3.0-rc.4** 的 `@deepseek-ai/dsh-tool-registry-ptc`。它复用该包公开导出的 `PtcToolRegistry` 类（并依赖其 `get` / `renderSdk` / `declaredBy` / `include` 行为）；DSH 升级若改这些 API，需要同步适配。
-- 它**不改写内置 `ptc` 预设**：bundle patch 只 insert 独立的 `preset-pptc` row（preset id `pptc`、显示名 `PPTC`、order 4），其 plugins 是 `@deepseek-ai/dsh-web-app` 0.3.0-rc.4 的 `presets/ptc.patch.yml` 快照副本，只把 `tool-registry-ptc` 行换成 `dsh-pptc`。**DSH 升级带来的内置 PTC 预设改动不会自动合并进 PPTC 副本**；需要按 [DEVELOPMENT.md](DEVELOPMENT.md) 重新生成 `cordis.patch.yml`。
+- 本插件针对 DSH **0.4.0-alpha.1** 的 `@deepseek-ai/dsh-tool-registry-ptc` 做静态适配（2026-12-23；对照待重启新版 asar 的源码与差异报告）。它复用该包公开导出的 `PtcToolRegistry` 类（并依赖其 `get` / `renderSdk` / `declaredBy` / `include` 行为）；DSH 升级若改这些 API，需要同步适配。上一次全量实机验证在 0.3.0-rc.4（0.2.0），0.4.0-alpha.1 实机验证待重启后进行。
+- 它**不改写内置 `ptc` 预设**：bundle patch 只 insert 独立的 `preset-pptc` row（preset id `pptc`、显示名 `PPTC`、order 4），其 plugins 是 `@deepseek-ai/dsh-web-app` 0.4.0-alpha.1 的 `presets/ptc.patch.yml` 快照副本，只把 `tool-registry-ptc` 行换成 `dsh-pptc`。该快照已加入 `progress-updates`，删除 workflow/ralph 行与 `workflowEngine` isolate，并把三个 subagent 工具从 `delegation` 组提到顶层。**DSH 升级带来的内置 PTC 预设改动不会自动合并进 PPTC 副本**；需要按 [DEVELOPMENT.md](DEVELOPMENT.md) 重新生成 `cordis.patch.yml`。
 - 如果用户或别的 bundle 也定义了 `preset-pptc` / preset id `pptc`，后层覆盖或同名冲突可能影响新增的 PPTC 预设；安装后请确认预设列表同时有 `PTC` 与 `PPTC`，并在新 PPTC 会话出现四个直接工具。官方 `preset-ptc` 的覆盖不会影响 PPTC。
 - 已存在的旧预设会话保留旧插件修订（DSH 的预设修订语义）。**必须新开一个选择 PPTC 的会话**才能看到新工具；原版 PTC 会话仍只有 `run_code`。
 - 卸载时 bundle patch 一并移除，独立 `PPTC` 预设消失，内置 `ptc` 始终保持原样。
@@ -45,8 +45,8 @@
 - 「折叠时隐藏子调用」的样式依赖官方 `ToolCallTree` 当前的 DOM：同一 `[data-chat-call-id]` 下，`data-slot="tool.call.toolview"` 的 outlet 与 `div > [data-subcalls]` 是同级兄弟。DSH 改这层结构时该效果可能失效（只是不再隐藏，不影响功能）；届时需要更新 `client.js` 的 `:has()` 选择器并复查。
 - 不接管官方 `run_code` 的 toolview，也不改官方 `classifyTool` 的静态 `code` 分类；`run_module` 是业务专用 keyed toolview 的近似，不是官方 program-call 分支本身。
 - 源码块用 `client.js` 内置的轻量 JS/TS tokenizer，按宿主的 `--shiki-token-*` 变量着色（不是完整 Shiki）。不直接 import 官方 `CodeBlock` / primitives；因此只覆盖 JS/TS 关键字、字符串、注释、数字、常量、函数名与标点，正则字面量/JSX/多语言 grammar 尽力而为。复制按钮只用 `navigator.clipboard`；剪贴板不可用时不报错。
-- 子工具活动标题只映射官方 `TOOL_ACTIVITIES` 中的常见工具名（另含 `subagent_*` → `agents`）；未知工具与活动不同的一组子调用显示「工具调用」。展开后的原子子工具行由官方 `ToolCallTree` 的 `SubCallList` 渲染，我们只负责折叠态隐藏该 wrapper 与恢复显示。
-- **轨迹页 program Inspector 是运行时补丁，不是 DSH 公共 API**：上游 `isProgramTool` 是闭包内的硬编码 `run_code || cua_run_code`，没有 program-tools 注册表。`client.js` 读取 `ctx.modules.factories` 的编译后 factory 源码，匹配并替换三个字符串（`isProgramTool` 名称集、`codeProgram` 的 `args.code` 守卫、`language:recordedLanguage(...)`），然后 `new Function` 重建 factory，经 `ctx.modules.invalidate` + `entries.reload` 在内存里热替换（不改写 app.asar）；该流程依赖 `ctx.modules` 的 `factories/entries.managed/state/index` 等内部字段。升级 DSH 后若编译文本不匹配，`patchTrajectoryProgramFactory` 返回 `null`，只 `console.warn` 并保留官方原行为，需要按新 bundle 重新适配。
+- 子工具活动标题复制官方 0.4.0-alpha.1 `TOOL_ACTIVITIES` 的完整映射（另含 `subagent_*` → `agents`）；已删除 workflow/ralph 活动，未知工具与活动不同的一组子调用显示「工具调用」。展开后的原子子工具行由官方 `ToolCallTree` 的 `SubCallList` 渲染，我们只负责折叠态隐藏该 wrapper 与恢复显示。
+- **轨迹页 program Inspector 是运行时补丁，不是 DSH 公共 API**：上游 `isProgramTool` 是闭包内的硬编码 `run_code || cua_run_code`，没有 program-tools 注册表。`client.js` 读取 `ctx.modules.factories` 的编译后 factory 源码，匹配并替换三个字符串（`isProgramTool` 名称集、`codeProgram` 的 `args.code` 守卫、`language:recordedLanguage(...)`），然后 `new Function` 重建 factory，经 `ctx.modules.invalidate` + `entries.reload` 在内存里热替换（不改写 app.asar）；该流程依赖 `ctx.modules` 的 `factories/entries.managed/state/index` 等内部字段。`dsh-client-ui-trajectory` 0.4.0-alpha.1 的这三个字符串仍逐字相同（已对新 asar 静态核对）；升级 DSH 后若编译文本不匹配，`patchTrajectoryProgramFactory` 返回 `null`，只 `console.warn` 并保留官方原行为，需要按新 bundle 重新适配。
 - 订阅 slot 的客户端半遵循 `@deepseek-ai/dsh-client-ui-tool` 的改动；disabled profile 或未载入该 owner 时不会显示我们注册的 view。
 - 只读文本 / 本地化的 `t` 用 `dsh-pptc` 自己的 locale namespace 和 JSON `locale/*.json` 的插件 meta 区分。
 - bundle 需要一个顶层 `dsh-pptc-client-anchor` row 把 `dsh.client` 纳入 Client roster（`client-modules` 只扫描 active Loader row；preset 的 child config 不算）。删掉 anchor 会让 UI 退回通用工具行；anchor 的 `apply` 因 `clientAnchor:true` 立即返回，不建立任何 root / 工具。

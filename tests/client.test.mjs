@@ -181,6 +181,22 @@ test('run_module header names the sub-tool activity once a tool is called (offic
   assert.equal(mod.__test.toolActivity('subagent_research'), 'agents')
 })
 
+test('0.4 activity map copies the shipped map and drops the retired workflow/ralph rows', () => {
+  const { mod } = loadClient()
+  const activities = mod.__test.TOOL_ACTIVITIES
+  assert.equal(activities.workflow, undefined)
+  assert.equal(activities.ralph, undefined)
+  assert.equal(Object.values(activities).includes('workflows'), false)
+  assert.equal(activities.interrupt_agent, 'agents')
+  assert.equal(activities.office_render, 'edit')
+  assert.equal(activities.session_trace, 'sessions')
+  assert.equal(activities.im_send, 'messages')
+  assert.equal(activities.stagehand_act, 'browser')
+  assert.equal(mod.__test.sharedSubCallActivity([{ name: 'interrupt_agent' }, { name: 'send_message' }]), 'agents')
+  assert.equal(mod.__test.MESSAGES.zh['activity.workflows'], undefined)
+  assert.equal(mod.__test.MESSAGES.en['activity.workflows'], undefined)
+})
+
 test('run_module expanded view shows module metadata, code block and output', () => {
   const { mod, react } = loadClient()
   const args = { module: 'node:path', description: 'Load path for expanded UI test', code: 'inspect(1 + 1)' }

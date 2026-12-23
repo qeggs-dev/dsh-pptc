@@ -1,6 +1,6 @@
 {
   "name": "@qeggs-dev/dsh-pptc",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Persistent Programmatic Tool Calling for DeepSeek Harness: a separate PPTC preset adds run_module, run_server and stop_server beside run_code, with expandable dedicated UI and Trajectory views.",
   "author": "Qeggs",
@@ -40,7 +40,7 @@
     "test": "node --test --test-isolation=none \"tests/*.test.mjs\""
   },
   "engines": {
-    "dsh": "^0.3.0-rc.3"
+    "dsh": "^0.4.0-alpha.1"
   },
   "dsh": {
     "bundle": {

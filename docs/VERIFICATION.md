@@ -8,7 +8,7 @@
 node --test --test-isolation=none "tests/*.test.mjs"
 ```
 
-预期：**50** 项全部通过（其中 11 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta、客户端 toolview、语法高亮、子工具活动标题与轨迹 factory 补丁（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
+预期：**52** 项全部通过（其中 12 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta、客户端 toolview、语法高亮、子工具活动标题与轨迹 factory 补丁；另含 0.4.0-alpha.1 PPTC 快照与 activity 映射回归（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
 
 ## 2. 安装后检查
 
@@ -92,3 +92,11 @@ run_server({
 - `node --test --test-isolation=none "tests/*.test.mjs"` → **50/50 通过**。新增 `tests/preset.test.mjs` 两项：断言没有 preset-ptc override、存在独立 preset-pptc；断言 PPTC 列表完整且含 dsh-pptc 根、不含 tool-registry-ptc。
 - 通过 plugin_manager 提示完成重启流程后，`list_agent_presets`：`Agent presets: 6 declared`；原 `ptc` 为 1 tools（只有 `run_code`），新增 `pptc — PPTC: 4 tools`（`run_code, run_module, run_server, stop_server`）。旧会话仍使用启动时的 `ptc` 修订（当前会话 system reminder 只允许 direct `run_code`）。新会话需选择 **PPTC** 预设才有四个直接入口。
 - 随后在主会话调用 `switch_agent_preset({id:'pptc'})`：返回 “Switched this session's main Agent Preset from "ptc" to "pptc" (PPTC). 4 tools are available now; 3 added, 0 removed.”，preset-switch notice 的 tools now available 为 `run_code, run_module, run_server, stop_server`——新 PPTC 预设的四工具在真实会话生效。
+
+### 2026-12-23 DSH 0.4.0-alpha.1 适配（0.3.0）
+
+- 按新版 `@deepseek-ai/dsh-web-app/presets/ptc.patch.yml` 重写 PPTC 快照：新增 `progress-updates`；移除 `delegation` group 与 `workflowEngine` isolate；`tool-subagent-control` / `tool-subagent` / `tool-subagent-fork` 提为顶层；删除 workflow-ptc / tool-workflow 等已移除的包引用。用脚本验证 PPTC plugins 块（将 root 行反向替换后）与新版官方文件逐字相等。
+- 对照 0.4.0-alpha.1 的待重启 asar：`PtcToolRegistry` 的 `get` / `getAll` / `include` / `renderSdk` / `declaredBy` 合同仍兼容 composite root；`ToolsService.setRoot` 仍调用 `include(registrations)` / `getAll(scope)`；`workingDirectory.ensure`、`sandboxPolicy.resolve({session})` 签名未变；`dsh-jobs` 的变更只新增 `detach` / `description` / `attached`；`dsh-client-ui-tool` 的 toolview props（`useDisclosure`, `inspect`, block shape）与 `data-chat-call-id` / `data-subcalls` DOM 未变；`dsh-client-ui-trajectory` 的 3 个补丁字符串仍逐字存在。
+- `client.js` 的 `TOOL_ACTIVITIES` 已与新版官方 100 键映射逐键相等：移除 workflow/ralph，补入 interrupt_agent / office_* / session_event_* / stagehand_* / im_* 等；`activity.workflows` 文案删除。
+- `node --test --test-isolation=none "tests/*.test.mjs"` → **52/52 通过**（12 项 node:vm 客户端测试）。preset 测试锁定 0.4.0-alpha.1 顶层插件顺序、progress-updates 与无 workflow/ralph 残留。
+- 按协作通知未重启 DSH；本记录是静态源码对照 + 离线单测，不是 0.4.0-alpha.1 实机结果。重启后应再跑 preset 列表 / 四工具 / UI 验证。

@@ -18,7 +18,24 @@ test('cordis.patch.yml inserts an independent PPTC preset and never overrides th
 test('PPTC preset carries the composite root and a complete PTC plugin list', () => {
   assert.ok(patchText.includes("          - id: dsh-pptc\n            name: '@qeggs-dev/dsh-pptc'"))
   assert.ok(!patchText.includes("@deepseek-ai/dsh-tool-registry-ptc"))
-  for (const id of ['persona', 'agent-instructions', 'time-context', 'tool-fs', 'tool-jobs', 'skill-filesystem', 'tool-skill', 'planning', 'compaction', 'delegation', 'tool-web', 'present', 'tool-document']) {
-    assert.ok(patchText.includes(`          - id: ${id}\n`) || patchText.includes(`            - id: ${id}\n`), `missing ${id}`)
-  }
+})
+
+test('PPTC preset snapshots the 0.4.0-alpha.1 PTC order and removes workflow/ralph remnants', () => {
+  const expectedTopLevel = [
+    'persona', 'progress-updates', 'agent-instructions', 'time-context', 'tool-bash', 'tool-pwsh',
+    'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-schedule', 'skill-filesystem', 'tool-skill',
+    'command-goal', 'tool-goal', 'planning', 'compaction', 'tool-subagent-control', 'tool-subagent',
+    'tool-subagent-fork', 'tool-ask-user', 'tool-todo', 'tool-web', 'dsh-pptc', 'present', 'tool-document',
+    'tool-plugin-manager', 'tool-plugin-market',
+  ]
+  const pluginBlock = patchText.slice(patchText.indexOf('        plugins:\n'))
+  const topLevel = [...pluginBlock.matchAll(/^          - id: ([a-z0-9-]+)\s*$/gm)].map(match => match[1])
+  assert.deepEqual(topLevel, expectedTopLevel)
+  assert.ok(patchText.includes("          - id: progress-updates\n            name: '@deepseek-ai/dsh-progress-updates'"))
+  for (const retired of [
+    '@deepseek-ai/dsh-workflow-ptc', '@deepseek-ai/dsh-workflow', '@deepseek-ai/dsh-tool-workflow',
+    '@deepseek-ai/dsh-tool-ralph', '@deepseek-ai/dsh-client-ui-workflow-run',
+  ]) assert.equal(patchText.includes(retired), false, `still references ${retired}`)
+  assert.equal(/workflowEngine|workflow|ralph/i.test(patchText), false)
+  assert.equal(/^\s*- id: delegation\s*$/m.test(patchText), false)
 })

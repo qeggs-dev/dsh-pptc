@@ -10,11 +10,11 @@
 
 ## 安装
 
-仓库：<https://github.com/qeggs-dev/dsh-pptc>。本包是 DSH bundle（`@qeggs-dev/dsh-pptc`，要求 DSH `0.3.0-rc.4` 或兼容的 `0.3.x`）。
+仓库：<https://github.com/qeggs-dev/dsh-pptc>。本包是 DSH bundle（`@qeggs-dev/dsh-pptc`，要求 DSH `0.4.0-alpha.1`，`engines.dsh: ^0.4.0-alpha.1`）。
 
 1. 用 `plugin_manager` 的 `install_bundle`：`target` 填 `github:qeggs-dev/dsh-pptc`（或本目录 / `dist/` 里的 `.tgz`）。
    也可在 **Plugins → Add plugin** 里选择本目录或打包好的 `.tgz`。
-2. 确认安装结果 `application: applied`。bundle patch 新增独立 **PPTC** 预设（Loader row `preset-pptc`、preset id `pptc`、显示名 `PPTC`），**不改写内置 `ptc`**。它的 plugins 是内置 PTC 的副本，只把 `tool-registry-ptc` 换成 `dsh-pptc`。
+2. 确认安装结果 `application: applied`。bundle patch 新增独立 **PPTC** 预设（Loader row `preset-pptc`、preset id `pptc`、显示名 `PPTC`），**不改写内置 `ptc`**。它的 plugins 是 DSH 0.4.0-alpha.1 内置 PTC 的副本（含 `progress-updates`，已移除 workflow/ralph 相关条目），只把 `tool-registry-ptc` 换成 `dsh-pptc`。
 3. **新开一个选择 PPTC 预设的会话**。原版 PTC 保留且仍只有 `run_code`；已有预设会话保留旧修订，不会自动切换。
 4. PPTC 会话直接可调用的工具应为：`run_code`、`run_module`、`run_server`、`stop_server`。
 
@@ -36,8 +36,8 @@
 
 ## 环境要求
 
-- DSH `0.3.0-rc.4`（`engines.dsh: ^0.3.0-rc.3`）；默认内置 PTC 预设已启用，安装后新增独立 `PPTC` 预设。
-- PPTC 预设的插件表复制官方 PTC，沿用其 `ptcRuntime`、`tools`、`systemPrompt`、`tool-jobs`（`ctx.jobs`）与 shell 执行器。
+- DSH `0.4.0-alpha.1`（`engines.dsh: ^0.4.0-alpha.1`）；默认内置 PTC 预设已启用，安装后新增独立 `PPTC` 预设。
+- PPTC 预设的插件表复制 DSH 0.4.0-alpha.1 官方 PTC 快照，沿用其 `progress-updates`、`ptcRuntime`、`tools`、`systemPrompt`、`tool-jobs`（`ctx.jobs`）与 shell 执行器；workflow/ralph 工具已移除，委派任务用 subagent。
 - 可选：`dsh-lib-cache`，用于 `npm:` / HTTP(S) 模块地址。
 
 ## 许可证

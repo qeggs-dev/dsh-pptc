@@ -15,12 +15,12 @@
 | `client.js` | 浏览器半：向 `tool.call.toolview` 注册三个 keyed view，显示可展开源码/输出/服务器元数据，并收起折叠态子调用 |
 | `lib/purpose.js` | `finalizeContent` 助手：给每次结果补 `Purpose: <description>` |
 | `lib/dsh-modules.js` | 从 `DSH_INSTALL_DIR` / `resourcesPath/app.asar` 锚点用 `createRequire` 解析 `@deepseek-ai/*`，`import(file URL)` |
-| `cordis.patch.yml` | bundle patch：insert 独立 `preset-pptc`（preset id `pptc`、name `PPTC`、order 4）；其 plugins 是官方 `ptc` 的快照副本，只把 `tool-registry-ptc` 换成 `dsh-pptc`；**不覆盖内置 `preset-ptc`** |
+| `cordis.patch.yml` | bundle patch：insert 独立 `preset-pptc`（preset id `pptc`、name `PPTC`、order 4）；其 plugins 是官方 0.4.0-alpha.1 `ptc` 的快照副本，只把 `tool-registry-ptc` 换成 `dsh-pptc`；**不覆盖内置 `preset-ptc`** |
 | `tests/*.test.mjs` | 合成数据 / 临时目录的 node:test 单测 |
 
 ## 为什么是「复合 PTC 根」
 
-DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry` 的一个实例只暴露它自己的一个程序入口（名为 `run_code`），其余注册都变成程序内 SDK 绑定而不是可直接调用的工具。
+DSH 0.3/0.4 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry` 的一个实例只暴露它自己的一个程序入口（名为 `run_code`），其余注册都变成程序内 SDK 绑定而不是可直接调用的工具。
 
 因此 `dsh-pptc` 不再挂第二层 root（会冲突），而是：
 
@@ -83,14 +83,16 @@ DSH 0.3 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegistry`
 
 `<DSH 安装>/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml`
 
-维护方式（DSH 0.3.0-rc.4 时；用 `yaml` 解析官方文件确认与原版列表相等后再写回）：
+维护方式（DSH 0.4.0-alpha.1 时；用 `yaml` 解析官方文件确认与原版列表相等后再写回）：
 
 1. 保留官方 `ptc.patch.yml` 中 `config.plugins` 的完整列表与顺序（含 `!!js` 表达式、空白/段落文本）；
 2. 只把 `          - id: tool-registry-ptc` / `            name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `          - id: dsh-pptc` / `            name: '@qeggs-dev/dsh-pptc'`；
 3. 放到 `preset-pptc.config.plugins` 下（整个 preset 行在 `- insert:` 里，因此每个子项比官方多 4 个空格缩进）；不要动内置 `preset-ptc`；
 4. 改完在 DSH 里确认预设列表仍有 `PTC` 且新增 `PPTC`，新建 PPTC 会话确认四个入口都在，并跑单测。
 
-回归测试 `tests/preset.test.mjs` 断言：patch 没有 `preset-ptc` override、`preset-pptc` 是顶层 insert、包含 `id: dsh-pptc` 根且不含 `tool-registry-ptc`。
+0.4.0-alpha.1 的官方列表相对 0.3.0-rc.4：在 `persona` 后新增 `progress-updates`；删除 `delegation` 组及其 `workflowEngine` isolate，把 `tool-subagent-control`、`tool-subagent`、`tool-subagent-fork` 提到顶层，并删掉 `workflow-ptc`、`tool-workflow` 两行（workflow/ralph 工具已从 DSH 移除，委派用 subagent）。
+
+回归测试 `tests/preset.test.mjs` 断言：patch 没有 `preset-ptc` override、`preset-pptc` 是顶层 insert、包含 `id: dsh-pptc` 根且不含 `tool-registry-ptc`，并锁定 0.4.0-alpha.1 的顶层插件顺序与无 workflow/ralph 残留。
 
 ## 测试
 
