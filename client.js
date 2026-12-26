@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
     const SLOT = 'tool.call.toolview'
     const TOOL_NAMES = ['run_module', 'run_server', 'stop_server']
     const TITLE_KEYS = { run_module: 'titleRunModule', run_server: 'titleRunServer', stop_server: 'titleStopServer' }
+    const DESCRIPTION_MAX = 500
 
     const MESSAGES = {
       zh: {
@@ -31,6 +32,7 @@ window.__ModuleLoader__.load({
         running: '运行中',
         failed: '失败',
         stopped: '已中断',
+        noDescription: '未提供操作描述',
         moduleLabel: '模块',
         aliasLabel: '绑定别名',
         serverIdLabel: '服务器 ID',
@@ -70,6 +72,7 @@ window.__ModuleLoader__.load({
         running: 'Running',
         failed: 'Failed',
         stopped: 'Stopped',
+        noDescription: 'no description provided',
         moduleLabel: 'Module',
         aliasLabel: 'Bound as',
         serverIdLabel: 'Server ID',
@@ -143,9 +146,12 @@ window.__ModuleLoader__.load({
       return block.isError === true ? 'error' : 'ok'
     }
 
-    function firstLine(text) {
-      const at = String(text).indexOf('\n')
-      return at === -1 ? String(text) : String(text).slice(0, at)
+    /** Collapse a call's purpose to one bounded line; never derive it from args/results. */
+    function summarizeDescription(value) {
+      if (typeof value !== 'string') return ''
+      const line = value.replace(/\s+/g, ' ').trim()
+      if (line.length <= DESCRIPTION_MAX) return line
+      return line.slice(0, DESCRIPTION_MAX - 1).trimEnd() + '…'
     }
 
     function stateLabel(state, props) {
@@ -197,7 +203,7 @@ window.__ModuleLoader__.load({
       const jobId = metaString(meta, 'job_id')
       const logPath = metaString(meta, 'log_path')
       const scriptPath = metaString(meta, 'script_path')
-      const description = typeof args.description === 'string' ? firstLine(args.description).trim() : ''
+      const description = summarizeDescription(args.description)
       return { args, meta, state, output, code, moduleSpec, alias, serverId, jobId, logPath, scriptPath, description }
     }
 
@@ -406,8 +412,8 @@ window.__ModuleLoader__.load({
       const activity = sharedSubCallActivity(subCalls)
       let title = tx(props, TITLE_KEYS[props.toolName] || 'titleRunModule')
       if (subCallCount > 0) title = activity === undefined ? tx(props, 'titleToolCall') : tx(props, 'activity.' + activity)
-      const errorSummary = state === 'error' && data.output !== null ? firstLine(data.output) : null
-      const summary = errorSummary !== null ? errorSummary : data.description
+      // The summary is always the call's stated purpose; error styling comes from data-state.
+      const summary = data.description !== '' ? data.description : tx(props, 'noDescription')
       const hasMeta = data.serverId !== '' || data.jobId !== '' || data.logPath !== '' || data.scriptPath !== ''
       const expandable = Boolean(data.code !== '' || data.moduleSpec !== '' || hasMeta || data.output !== null)
       const open = disclosure.expanded && expandable
@@ -509,17 +515,21 @@ window.__ModuleLoader__.load({
       return source.replace(oldProgram, newProgram).replace(oldGuard, newGuard).replace(oldLanguage, newLanguage)
     }
 
-    async function installTrajectoryProgramPatch(ctx) {
+    async function installTrajectoryProgramPatch(ctx, isCancelled = () => false, pollMs = 100) {
       const modules = ctx.modules
       if (modules === undefined || modules.entries === undefined || modules.factories === undefined || modules.loadCache === undefined) return false
-      for (let attempt = 0; attempt < 120; attempt += 1) {
+      // The Trajectory package may be delivered lazily long after this immediately-loaded
+      // plugin is applied (observed in 0.4.0-alpha.1). Wait until its module really exists
+      // and the entry controller has finished syncing; do not give up after a fixed 6s.
+      while (true) {
+        if (isCancelled()) return false
         const state = modules.entries.state !== undefined && typeof modules.entries.state.getSnapshot === 'function' ? modules.entries.state.getSnapshot() : null
         if (modules.loadCache.has(TRAJECTORY_MODULE_ID) && modules.factories.has(TRAJECTORY_MODULE_ID)
           && modules.entries.managed !== undefined && modules.entries.managed.has(TRAJECTORY_MODULE_ID)
           && state !== null && state.syncing === false) break
-        if (attempt === 119) return false
-        await new Promise(resolve => setTimeout(resolve, 50))
+        await new Promise(resolve => setTimeout(resolve, pollMs))
       }
+      if (isCancelled()) return false
       const registered = modules.factories.get(TRAJECTORY_MODULE_ID)
       if (registered === undefined || typeof registered.factory !== 'function' || registered.manifest === undefined) return false
       const patchedSource = patchTrajectoryProgramFactory(Function.prototype.toString.call(registered.factory))
@@ -562,7 +572,7 @@ window.__ModuleLoader__.load({
         if (ctx.modules !== undefined && typeof ctx.effect === 'function') {
           ctx.effect(() => {
             let cancelled = false
-            installTrajectoryProgramPatch(ctx).then((applied) => {
+            installTrajectoryProgramPatch(ctx, () => cancelled).then((applied) => {
               if (!applied && !cancelled) console.warn('dsh-pptc: Trajectory program inspector enhancement was not applied (unsupported dsh-client-ui-trajectory build)')
             }, (error) => { if (!cancelled) console.warn('dsh-pptc: Trajectory program inspector enhancement failed', error) })
             return () => { cancelled = true }
@@ -581,7 +591,7 @@ window.__ModuleLoader__.load({
         PptcToolView, StartedPptcToolView, PreparingPptcToolView,
         parseArgs, resultText, stateOf, dataFromBlock, metaOf, toolIcon, installStyles,
         tokenizeCode, sharedSubCallActivity, toolActivity, TOOL_ACTIVITIES,
-        patchTrajectoryProgramFactory, installTrajectoryProgramPatch, TRAJECTORY_MODULE_ID,
+        summarizeDescription, DESCRIPTION_MAX, patchTrajectoryProgramFactory, installTrajectoryProgramPatch, TRAJECTORY_MODULE_ID,
       },
     }
   },

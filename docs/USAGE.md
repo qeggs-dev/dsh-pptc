@@ -24,17 +24,17 @@
 - 展开的源码块有行号、JS/TS 语法高亮与「复制代码」按钮：token 用 `--shiki-token-*` 的宿主配色（keyword / string / comment / number / constant / function / punctuation），跟随亮暗主题；输出放在 host 的 code-block 色 token 上。
 - `run_module` 展开显示模块名、绑定别名、源码、输出。
 - `run_server` / `stop_server` 展开显示 `server_id`、`job_id`、`log_path`、`script_path`；日志与脚本路径可点击，交给宿主的 `openFile` 在右侧文件预览里打开。
-- 错误行折叠时显示错误输出的第一行（Error 色），interrupted 显示 Stopped 色；失败/中断/运行状态有不可见的 assistive 文本。
+- 折叠摘要始终显示本次调用的 `description`：换行/连续空白折叠为单行，超长截断至最多 500 字符（含 …），缺失/空白时显示本地化回退「未提供操作描述 / no description provided」。失败时仍显示该描述，只用 Error 色与 `data-state='error'` 标红，原始错误仅在展开的输出里；interrupted 显示 Stopped 色；失败/中断/运行状态有不可见的 assistive 文本。
 - UI 用的结构化信息来自 Host 工具的 `output.presentationMeta`（`{module, alias}` 与 server 返回的字段），不靠解析结果文本。
 
 样式全部走宿主 `--dsw-alias-*` / `--dsw-*` / `--shiki-*` token，不引入第三方 UI 依赖；`useDisclosure` 使用宿主 slot 提供的 hook，随 Turn 重置。
 
 ### 轨迹（Trajectory）视图
 
-- 官方「轨迹」标签的 `dsh-client-ui-trajectory` 把 program 工具写死为 `run_code` / `cua_run_code`。本插件在客户端启动后（`ctx.modules` 服务就绪、boot 同步结束后）对它的**内存 factory** 做一次定向源码补丁，不改磁盘上的 DSH 安装文件；`stop_server` 无源码，仍是普通工具行。
+- 官方「轨迹」标签的 `dsh-client-ui-trajectory` 把 program 工具写死为 `run_code` / `cua_run_code`。本插件在客户端启动后（等待 `ctx.modules` 就绪、Trajectory 延迟加载完成且 boot 同步结束后）对它的**内存 factory** 做一次定向源码补丁，不改磁盘上的 DSH 安装文件；`stop_server` 无源码，仍是普通工具行。
 - `run_module`、`run_server` 加入 `isProgramTool` 后，轨迹列表的行摘要按 `run_code` 同一规则显示为工具名 + `description`（不再直接展示原始 JSON 参数）；点开记录进入 Inspector 后出现「代码 / 结果 / Schema / 计时」标签，源码由官方 Shiki `CodeBlock` 渲染并随亮暗主题着色。
 - `run_server` 的 `code` 是 JavaScript ESM，但用 TypeScript grammar 着色（与 `run_code` 同一 Shiki 语法，JS 是 TS 子集）；没有 `code` 的 `run_module`（只加载模块）也可识别为 program 行并显示 description（代码 tab 为空）。
-- 补丁只接受已适配的 `dsh-client-ui-trajectory` 0.4.0-alpha.1 编译文本（与 0.3.0-rc.4 相比这三个匹配字符串未变）；不匹配时跳过并 `console.warn`，原轨迹 UI 不受影响。
+- 补丁只接受已适配的 `dsh-client-ui-trajectory` 0.4.0-alpha.1 编译文本（与 0.3.0-rc.4 相比这三个匹配字符串未变）；不匹配时跳过并 `console.warn`，原轨迹 UI 不受影响。0.4 的 Trajectory 可能晚于立即加载的 `dsh-pptc` 才就绪；0.3.1 起安装器持续等待到可替换且同步结束（可取消），不再固定 6 秒后放弃。
 
 ## run_module
 

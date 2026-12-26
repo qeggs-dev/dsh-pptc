@@ -8,7 +8,7 @@
 node --test --test-isolation=none "tests/*.test.mjs"
 ```
 
-预期：**52** 项全部通过（其中 12 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta、客户端 toolview、语法高亮、子工具活动标题与轨迹 factory 补丁；另含 0.4.0-alpha.1 PPTC 快照与 activity 映射回归（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
+预期：**54** 项全部通过（其中 14 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta、客户端 toolview、语法高亮、子工具活动标题与轨迹 factory 补丁及延迟安装、description 单行化/500 字符上限/本地化回退；另含 0.4.0-alpha.1 PPTC 快照与 activity 映射回归（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
 
 ## 2. 安装后检查
 
@@ -60,8 +60,9 @@ run_server({
 - 源码块里的 `const` / `'hi'` / `// comment` / `42` / `inspect(` 分别渲染为 `pptc-tok-keyword` / `pptc-tok-string` / `pptc-tok-comment` / `pptc-tok-number` / `pptc-tok-function` span，并有来自 `--shiki-token-*` 的实际颜色。
 - `run_server` 行折叠显示 description，展开显示 `server_id`、`job_id`、`log_path`、`script_path`、源码与输出；点击 `log_path` 能在文件预览中打开日志。
 - `stop_server` 行展开同样显示 server 元数据与输出。
-- 失败的结果折叠摘要用错误色显示首行；刷新/重新挂载后默认折叠。
+- 折叠摘要始终显示本次调用的 `description`：换行/多空白折叠单行，超长截断（最多 500 字符含 …），缺失/空白时显示本地化回退。失败时仍显示 description，仅以错误色/`data-state="error"` 标识；原始错误只在展开输出可见。刷新/重新挂载后默认折叠。
 - 配置了 `dsh.client` 后，页面启动时加载 `client.js` 并在 `tool.call.toolview` 注册三个 key；扩展的 `presentationMeta` 在 `tool/result.meta` 可见。
+- Trajectory：`run_module`/`run_server` 行按程序工具显示工具名 + description（不是原始 JSON），点开 Inspector 有「代码」tab，源码由官方 Shiki `pre.shiki css-variables` 渲染；`stop_server` 仍是普通工具行。
 
 ## 实测记录
 
@@ -100,3 +101,26 @@ run_server({
 - `client.js` 的 `TOOL_ACTIVITIES` 已与新版官方 100 键映射逐键相等：移除 workflow/ralph，补入 interrupt_agent / office_* / session_event_* / stagehand_* / im_* 等；`activity.workflows` 文案删除。
 - `node --test --test-isolation=none "tests/*.test.mjs"` → **52/52 通过**（12 项 node:vm 客户端测试）。preset 测试锁定 0.4.0-alpha.1 顶层插件顺序、progress-updates 与无 workflow/ralph 残留。
 - 按协作通知未重启 DSH；本记录是静态源码对照 + 离线单测，不是 0.4.0-alpha.1 实机结果。重启后应再跑 preset 列表 / 四工具 / UI 验证。
+
+### 2026-12-26～27 DSH 0.4.0-alpha.1 实机验收（0.3.1）
+
+环境：真实运行中的 DSH 0.4.0-alpha.1 / Node 24.22.3（desktop profile），`dsh-pptc` 以 link 本地目录安装。验收期间遇到 Harness 自动重启（不是本验收调用 `restart_dsh`）；重启后重新确认版本、PPTC overlay 与工具执行均正常。
+
+#### 通过项与实机证据
+
+- **预设/加载 PASS**：`list_agent_presets` 列出 6 个 preset：`ptc — ptc [default, started as]: 1 tools`、`pptc — PPTC [running]: 4 tools`，PPTC 的四个工具为 `run_code, run_module, run_server, stop_server`。`load_agent_preset({id:'pptc'})` 实际加载并返回 `Tools now composed (4)`；重启后仍显示当前运行 `pptc`（运行时 overlay），原版 PTC 默认和历史标签未被覆盖。
+- **run_code / run_module PASS**：`run_module(node:path, as:pptc_path)` 返回 `Purpose: Load path for smoke check` 与输出 `b.txt`；随后 `run_code` 读到 `typeof pptc_path === 'object'` 且 `pptc_path.join('a','b') === 'a\\b'`（共享持久运行时）。无 `code` 的 `run_module(node:os, as:pptc_os_nocode)` 返回 `Export keys: EOL, arch, …`；`as:'tools'` 返回无效别名错误。
+- **run_server / stop_server PASS**：直接调用 `run_server` 启动 ticking server `server-9a250a2c`（job `pptc-server-846954e4354d427c`），`job_list` 可见 `kind:"pptc-server"`、`status:"running"`、label 以 `[server-9a250a2c]` 开头；`read` 日志见多条 `pptc tick 0.4`；`stop_server` 后 `job_list` 无该 job 且日志保留（35 行）。自然退出 `server-a1b35733` → `completed` / `exit code: 0`；未捕获异常 `server-543d7ca8` → `failed` / `exit code: 1`，日志含 `Error: pptc boom 0.4`；`stop_server` 可回收这两种已终结 job，再停已回收的 `server-9a250a2c` 报不属于本会话。验收后新建的 `server-b96969ce`（Trajectory 探针）也已 stop 回收，无遗留测试 server。
+- **边界 PASS（已验范围）**：`run_server` 程序的日志输出 `sdk types: undefined undefined`，确认不暴露 PTC 的 `tools`/`inspect`。跨会话真实 owner fence 本次仅由既有 `tests/server-manager.test.mjs` 单测覆盖，未用第二个真实会话单独实测；`npm:lodash` 可选路径、安装/卸载后复查本次未执行。
+- **ToolView PASS**：约 0.4 页面 boot entries 含 `@qeggs-dev/dsh-pptc`（`immediately:true`，注入官方 `dsh-client-ui-tool`），页面渲染 13 张初测 `.pptc-tv`（后续新增 token/Trajectory 探针卡片），均默认 `data-pptc-open="false"`、`aria-expanded="false"`，折叠时无源码/子调用；重载后重新默认折叠。点击首张 `run_module` 行后 `data-pptc-open="true"`、`aria-expanded="true"`，展开含 `模块 node:path`、`绑定别名 pptc_path`、带行号的源码块、`复制代码` 按钮、`输出 Purpose: … b.txt …`、`查看调用轨迹`。键盘实测：含子调用的卡片上 `Enter` 展开成功且焦点仍在 header，另一个 `run_module` 上 `Space` 同样展开。
+- **活动标题与子调用 PASS**：执行 `await tools.glob(...)` 两次的 `run_module` 折叠标题为 `查找文件 Run a glob subcall pair for UI activity check ×2 pptc_ui_path`（`data-activity="search"`），即 0.4 映射 `glob→search→查找文件` 生效；`workflow/ralph` 与 `activity.workflows` 已移除并保留在 `tests/client.test.mjs` 的 0.4 活动映射回归。折叠态官方 `pDft-q_nested` 为 `display:none`、高 0；点击展开后为 `display:block`、高 52，出现 `[data-subcalls]` 与两条官方子工具行 `查找文件 dsh_plugins/dsh-pptc/package.json` / `README.md`。键盘 `Enter` 展开同样恢复 `display:block`。
+- **源码高亮 PASS**：`run_module` 执行 `const greeting = 'hi'; // comment\nconst answer = 42;\ninspect(greeting, answer);` 后展开，源码行为 `1 …` / `2 …` / `3 …`，实际 computed color：`pptc-tok-keyword`（const）`rgb(214, 51, 108)`、`pptc-tok-string`（'hi'）`rgb(47, 158, 68)`、`pptc-tok-comment`（// comment）`rgb(134, 142, 150)`、`pptc-tok-number`（42）`rgb(28, 126, 214)`、`pptc-tok-function`（inspect）`rgb(103, 65, 217)`；CSS 中 keyword/string/comment/function 使用对应 `--shiki-token-*`，number 按官方映射使用 `--shiki-token-constant`。
+- **run_server / stop_server ToolView PASS**：展开 ticking `run_server` 显示 `服务器 ID server-9a250a2c`、`后台任务 ID pptc-server-846954e4354d427c`、`日志文件 …\logs\server-9a250a2c.log`、`脚本文件 …\servers\server-9a250a2c.mjs`、源码 `setInterval(() => console.log('pptc tick 0.4'), 200)`、`输出 Purpose: … status running`。日志/脚本路径是带 `title="在文件预览中打开"` 的按钮；点击日志后右侧激活 tab `server-9a250a2c.log`（`[role=tab]`、`aria-selected="true"`），面板显示同一路径、1–35 行及 35 条 `pptc tick 0.4`。`stop_server` 展开包含同一组 server/job/日志/脚本元数据与 `Stopped server … reclaimed background job …` 输出；无源码块。展开元数据里的 `server_id/job_id/log_path/script_path` 对应工具 `presentationMeta`（单测核对 `tool/result.meta`；本次实机由 Host 返回的这些字段出现在展开态）。
+- **Trajectory PASS（修复后）**：刷新加载 0.3.1 的 client 后新执行 `run_module`（description `Verify Trajectory program row after live patch`），轨迹行 `data-kind="tool"`、`aria-label="工具，run_module Verify Trajectory program row after live patch"`；点击行后 Inspector tabs 为 `概述/代码/结果/Schema/计时`，选中「代码」后有 `pre.shiki.css-variables`，源码 `inspect('trajectory patch live')`。新执行短命 `run_server`（description `Verify Trajectory run_server program row`）的轨迹行标题为 `工具，run_server Verify Trajectory run_server program row`，其「代码」tab 也显示 `pre.shiki.css-variables`，源码 `console.log('pptc traj run_server live'); process.exit(0)`，内部 span 使用 `var(--shiki-token-constant/function/string-expression/foreground)` 着色。新 `stop_server` 行仍是普通原始参数 JSON 行，没有被错误当程序行。0.4 中 Trajectory 的客户端 bundle 是延迟加载的（`__DSH_BOOT__.entries` 中无 `immediately:true`），打开轨迹页会触发加载。
+
+#### 本次发现并修复
+
+- **R-116 ToolView 摘要回归（0.3.0 失败 → 0.3.1 通过）**：实机发现失败卡片折叠摘要显示 `Purpose: Check invalid reserved alias is rejected before running code` / `Purpose: Confirm stopping an already-stopped unknown server is rejected`，即错误态用原始输出的首行覆盖了操作描述，原始输出还混入摘要。0.3.1 的 `client.js` 移除该逻辑：`summarizeDescription(args.description)` 把空白折叠为单行，最多 500 字符含 `…`；`summary` 始终取 description，缺失/空白用本地化 `noDescription`（未提供操作描述 / no description provided）；错误仍由 `data-state="error"` 与错误色标记，原始错误仅在展开的 `.pptc-io-text[data-error=true]`。用 `ui_restart` 刷新（未重启 Host）复验：原两张失败卡摘要变为 `Check invalid reserved alias is rejected before running code`、`Confirm stopping an already-stopped unknown server is rejected`，computed color 仍为 `rgb(236, 19, 19)`。
+- **Trajectory 补丁错过延迟加载（0.3.0 失败 → 0.3.1 通过）**：实机首次打开轨迹页，`run_module` 行仍显示 `工具，run_module {"module":"node:path","code":…}` 原始 JSON，且没有程序 Inspector。根因：`dsh-pptc` 是立即加载客户端，旧 `installTrajectoryProgramPatch` 只在启动后最多轮询 120×50ms=6 秒；0.4.0-alpha.1 的 Trajectory 是延迟加载的，启动阶段等不到 `loadCache/managed` 就放弃了。0.3.1 改为持续每 100ms 检查 `isCancelled`，待 Trajectory 的 factory/loadCache/managed 可用且 `state.syncing === false` 后热替换，插件卸载/effect 清理时取消等待；不匹配未知编译文本仍返回 null 并仅 warn。用 `ui_restart` 后重新打开轨迹页、执行上面两个程序工具探针，复验通过（见上条）。
+- **自动化回归**：`tests/client.test.mjs` 现在 14 项；新增/改写测试覆盖三种工具的空格折叠、500 字符上限、中英本地化回退、失败态保留 description/错误样式且原始错误只在展开输出；以及 Trajectory 模块延迟超过旧 120 次预算后才就绪仍安装成功、取消时停止轮询。全量 `node --test --test-isolation=none "tests/*.test.mjs"` 在工作区临时目录（`TEMP/TMP=.tmp/unit-temp`）下 **54/54 通过**。注：本机验收时默认 `os.tmpdir()` 的共享父目录 `D:\Deepseek_Harness_Temp` 出现 `lstat EPERM`（仅既有的裸包解析测试受影响），改用工作区内临时目录后全量通过；与本次 client.js 改动无关。
+- **版本/分发**：版本 `0.3.1`，`engines.dsh: ^0.4.0-alpha.1`。`packaging/build.ps1` 重建 `dist/dsh-pptc-0.3.1.tgz` 与 `dist/dsh-pptc-skill-0.3.1.zip`（大小与 sha256 记录在发布交接说明；`dist/` 不提交 git）。

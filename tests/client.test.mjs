@@ -49,7 +49,7 @@ function loadClient() {
     if (id === 'react') return react.React
     throw new Error('unexpected require: ' + id)
   })
-  return { definition, mod, react }
+  return { definition, mod, react, sandbox }
 }
 
 function render(react, component, props) {
@@ -275,7 +275,7 @@ test('run_server expanded view exposes server metadata and open-log action', () 
   assert.deepEqual(opened, ['/synthetic/logs/server-1.log'])
 })
 
-test('stop_server shows the stopped server id and error state keeps the first error line', () => {
+test('stop_server shows the stopped server id; error state keeps the description, error styling and raw output only when expanded', () => {
   const { mod, react } = loadClient()
   const b = block({
     call: { name: 'stop_server', argsRaw: JSON.stringify({ server_id: 'server-9', description: 'Stop the synthetic server' }) },
@@ -294,7 +294,53 @@ test('stop_server shows the stopped server id and error state keeps the first er
   })
   const tree = render(react, mod.__test.PptcToolView, commonProps({ block: err, toolName: 'run_server' }))
   assert.equal(tree.props['data-state'], 'error')
-  assert.match(textOf(tree), /Error: synthetic boom/)
+  assert.match(textOf(tree), /Start a broken server/)
+  assert.equal(textOf(tree).includes('Error: synthetic boom'), false)
+  const summary = findAll(tree, n => n.props?.className === 'pptc-summary')
+  assert.equal(summary.length, 1)
+  assert.equal(textOf(summary[0]), 'Start a broken server')
+  assert.equal(summary[0].props['data-state'], 'error')
+  const expanded = render(react, mod.__test.PptcToolView, commonProps({ block: err, toolName: 'run_server', useDisclosure: () => ({ expanded: true, toggle() {} }) }))
+  const output = findAll(expanded, n => n.props?.className === 'pptc-io-text')
+  assert.equal(output.length, 1)
+  assert.equal(output[0].props['data-error'], 'true')
+  assert.match(textOf(output[0]), /Error: synthetic boom/)
+  assert.match(textOf(expanded), /Start a broken server/)
+})
+
+test('summaries normalize description whitespace, truncate to 500 characters and fall back locally when missing', () => {
+  const { mod, react } = loadClient()
+  const fixtures = {
+    run_module: { module: 'node:path', code: 'inspect(1)' },
+    run_server: { code: 'process.exit(0)' },
+    stop_server: { server_id: 'server-1' },
+  }
+  for (const toolName of mod.__test.TOOL_NAMES) {
+    const args = { description: '  Inspect \t the\n\n  layout  ', ...fixtures[toolName] }
+    const b = block({ name: toolName, call: { name: toolName, argsRaw: JSON.stringify(args) }, content: [{ type: 'text', text: 'Purpose: different\nRAW_RESULT_SENTINEL' }], meta: { server_id: 'server-1', job_id: 'j', log_path: '/x', script_path: '/y' } })
+    const tree = render(react, mod.__test.PptcToolView, commonProps({ block: b, toolName }))
+    const summary = findAll(tree, n => n.props?.className === 'pptc-summary')
+    assert.equal(summary.length, 1, toolName)
+    assert.equal(textOf(summary[0]), 'Inspect the layout', toolName)
+    assert.equal(textOf(tree).includes('RAW_RESULT_SENTINEL'), false, toolName)
+  }
+  const long = '  ' + 'alpha beta gamma delta '.repeat(40) + '  '
+  assert.ok(long.replace(/\s+/g, ' ').trim().length > 500)
+  const longBlock = block({ call: { name: 'run_module', argsRaw: JSON.stringify({ module: 'node:path', description: long, code: 'inspect(1)' }) } })
+  const longTree = render(react, mod.__test.PptcToolView, commonProps({ block: longBlock }))
+  const longSummary = textOf(findAll(longTree, n => n.props?.className === 'pptc-summary')[0])
+  assert.equal(longSummary.length, mod.__test.DESCRIPTION_MAX)
+  assert.ok(longSummary.endsWith('…'))
+  assert.ok(longSummary.startsWith('alpha beta gamma delta alpha'))
+  assert.equal(/\s{2,}/.test(longSummary), false)
+  const missing = block({ call: { name: 'run_server', argsRaw: JSON.stringify({ code: 'process.exit(1)', description: ' \n\t ' }) }, content: [{ type: 'text', text: 'Error: RAW_ERROR_SENTINEL' }], isError: true })
+  const zhTree = render(react, mod.__test.PptcToolView, commonProps({ block: missing, toolName: 'run_server', t: key => mod.__test.MESSAGES.zh[key] ?? key }))
+  assert.equal(zhTree.props['data-state'], 'error')
+  assert.match(textOf(zhTree), /未提供操作描述/)
+  assert.equal(textOf(zhTree).includes('RAW_ERROR_SENTINEL'), false)
+  const enTree = render(react, mod.__test.PptcToolView, commonProps({ block: missing, toolName: 'run_server', t: key => mod.__test.MESSAGES.en[key] ?? key }))
+  assert.match(textOf(enTree), /no description provided/)
+  assert.equal(textOf(enTree).includes('RAW_ERROR_SENTINEL'), false)
 })
 
 test('preparing and started phases render without hooks errors', () => {
@@ -346,4 +392,55 @@ test('trajectory program patch extends the shipped isProgramTool/codeProgram sou
   assert.ok(!patched.includes('function isProgramTool(name){return name===' + q + 'run_code' + q + '||name===' + q + 'cua_run_code' + q + '}'))
   assert.equal(mod.__test.patchTrajectoryProgramFactory('not the supported build'), null)
   assert.equal(mod.__test.patchTrajectoryProgramFactory(patched), null)
+})
+
+test('trajectory enhancement waits for late module delivery/sync instead of expiring after a fixed attempt budget', async () => {
+  const { mod, sandbox } = loadClient()
+  const id = mod.__test.TRAJECTORY_MODULE_ID
+  const q = String.fromCharCode(96)
+  const source = 'function lateTrajectoryFactory(){'
+    + 'function isProgramTool(name){return name===' + q + 'run_code' + q + '||name===' + q + 'cua_run_code' + q + '}'
+    + 'function codeProgram(cell){const args=parseRecord(cell.inputDetail);if(typeof args?.code!==' + q + 'string' + q + ')return void 0;return {language:recordedLanguage(cell.schemaDetail)}}'
+    + '}'
+  const factory = new Function('return (' + source + ')')()
+  const registered = { manifest: { id }, factory, rev: 'original' }
+  const loaded = []
+  const invalidated = []
+  const reloaded = []
+  let polls = 0
+  const readyAfter = 125
+  const modules = {
+    loadCache: new Map([[id, {}]]),
+    factories: new Map([[id, registered]]),
+    entries: {
+      state: { getSnapshot: () => { polls += 1; return { syncing: polls < readyAfter } } },
+      managed: new Map([[id, {}]]),
+      index: { invalidateForReplacement() {} },
+      async reload(moduleId, rev) { reloaded.push([moduleId, rev]) },
+    },
+    invalidate(moduleId, rev) { invalidated.push([moduleId, rev]); modules.factories.delete(moduleId) },
+  }
+  sandbox.window.__ModuleLoader__.load = registration => {
+    loaded.push(registration)
+    modules.factories.set(id, { manifest: registration.manifest, factory: registration.factory })
+  }
+  const applied = await mod.__test.installTrajectoryProgramPatch({ modules }, () => false, 1)
+  assert.equal(applied, true)
+  assert.equal(polls, readyAfter)
+  assert.equal(loaded.length, 1)
+  const patched = Function.prototype.toString.call(loaded[0].factory)
+  assert.ok(patched.includes(q + 'run_module' + q))
+  assert.ok(patched.includes(q + 'run_server' + q))
+  assert.deepEqual(invalidated, [[id, 'dsh-pptc-trajectory-programs-v1']])
+  assert.deepEqual(reloaded, [[id, 'dsh-pptc-trajectory-programs-v1']])
+  assert.equal(typeof modules.entries.index.invalidateForReplacement, 'function')
+
+  let cancelPolls = 0
+  const stalled = {
+    loadCache: new Map(), factories: new Map(),
+    entries: { state: { getSnapshot: () => { cancelPolls += 1; return { syncing: false } } }, managed: new Map(), index: { invalidateForReplacement() {} }, async reload() {} },
+  }
+  assert.equal(await mod.__test.installTrajectoryProgramPatch({ modules: stalled }, () => cancelPolls >= 3, 1), false)
+  assert.equal(cancelPolls, 3)
+  assert.deepEqual(loaded.length, 1)
 })
