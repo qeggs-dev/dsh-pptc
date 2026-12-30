@@ -158,3 +158,31 @@ run_server({
 - UI/Trajectory：仅调用 `tools.cua` 的 `run_module` 显示「操作电脑 ×2」且原始 cua 子行走官方 CuaActionRow；`cua` 不被当作程序行；旧 `cua_run_code` 的 program 识别仍在（如可从传统模式/历史记录观察），PPTC 三个自研 ToolView 及延迟安装的 Trajectory 补丁继续生效。
 - 官方新增只读 `tool-cordis`：PPTC 程序内 `tools.cordis_inspect` 可用且仍只读，主模型直调仍只有四个入口；不出现第五个顶层工具。
 - 回归 `run_module` 共享别名、`run_server/stop_server` 回收与日志、日志文件预览、R-116 摘要、CUA 新行中文 UI 与亮暗主题；如未来工具命名再变需重跑静态锚点对比。
+
+### 2026-12-30 DSH 0.4.1-alpha.1 实机回归（0.4.0，真实 Host 部分核验 + 隔离无头链路）
+
+DSH 已由 lead 安装并重启到 0.4.1-alpha.1。`dsh_self_info` 与 `cordis_inspect` Host `Runtime.getVersion` 均返回 `0.4.1-alpha.1`（Electron 44.11.5 / Chrome 152 / Node 24.22.3，Host PID 15808）。本轮没有重启 DSH、没有改真实 profile。
+
+#### 真实 Host（运行中的桌面实例）
+
+- **PPTC 预设注册**：`list_agent_presets` 列出 `ptc — ptc [default, running, started as]: 1 tools / run_code` 与 `pptc — PPTC: 4 tools / run_code, run_module, run_server, stop_server`；PPTC 为独立可见预设，直接工具恰为四个，无 broken/重复项。实时 `Config.listConfigs` 目录（323 项）存在 `include:preset-pptc` 与 `include:dsh-pptc-client-anchor`。
+- **SDK binding 实测（官方 ptc 会话）**：同一个真实 Host 的当前 `ptc` 会话里，`tools.cua` 与 `tools.cordis_inspect` 均为 `function` 且实际调用成功：`tools.cua({method:'getCapabilities',params:{}})` 返回 `platform:windows, sessionLocked:false, systemInput:true, permissions.accessibility/screenRecording:true`；`tools.cordis_inspect` 查询 `Runtime.getVersion` 得到 `0.4.1-alpha.1`，`Tool.listTools` 在官方 ptc 根只列 `run_code`。说明 0.4.1 的 CUA 与只读 Cordis 插件在桌面 Host 正常加载。
+- **客户端实时注册**：`cordis_inspect` client `Slots.listSubTree {root:'tool.call.toolview'}` 的 `occupants` 中，PPTC 自研的三个 keyed view `run_module`、`run_server`、`stop_server` 均 `active:true, priority:0`；官方 `run_code`/`cua_run_code` 由 `source-code-toolview` 提供，`cordis_inspect` 由 `details-toolview` 提供，`cua` key 也已有 active 注册（官方 CUA）。说明 `dsh-pptc` 客户端锚点在 0.4.1 页面已加载并完成注册。
+- **Trajectory 编译文本**：对升级后实际安装的 `@deepseek-ai/dsh-client-ui-trajectory/lib/client.js` 调用 PPTC `patchTrajectoryProgramFactory` 返回 patched source（+162 B），三个锚点全部命中。补丁后的 `isProgramTool` 仍为 `run_code || cua_run_code || run_module || run_server`，不包含原始 `cua`；原始 `cua` 保持 JSON 工具/官方 `CuaActionRow`，传统 `cua_run_code` 仍被识别为 program。
+
+#### 隔离无头 PPTC 组合（真实 0.4.1 安装包与运行时）
+
+HEADLESS runner `agents.create` 不使用 Agent Preset，因此为核验 PPTC 复合根的实际执行链路，在真实 0.4.1 安装上使用工作区临时 `DSH_HOME`（`.tmp/pptc-041/home`，隔离 profile、临时符号安装 dsh-pptc；已清理，未触碰真实 profile）：
+
+- `dsh --profile headless --dump-config` 真实解析 bundle patch 得到 `preset-pptc`（`id:pptc / order:4`），其 plugins 含 `tool-cua`（`config.exposedTool:cua`）、`tool-cordis` 与 market 条件行；未出现组合错误。
+- 因 headless 一条式 runner 直接创建无 preset 的 Agent，另在该**临时** profile 顶层把官方 `tool-registry-ptc` 设为 disabled，挂载 `@qeggs-dev/dsh-pptc` 复合根并加入 `tool-cua`/`tool-cordis` 行以模拟 PPTC 预设；由本机 PyServer 真实用户进程启动 Electron-as-Node 的 DSH 0.4.1 无头会话（隔离 workspace、`workspace-write`、`approval-policy never`），真实模型实际直接工具表只有 `run_code`、`run_module`、`run_server`、`stop_server` 四个。
+  - `run_code`：`inspect('PPTC_RUN_CODE_OK', 1 + 1)` → `PPTC_RUN_CODE_OK 2`。同一程序中 `typeof tools.cua` 与 `typeof tools.cordis_inspect` 在该隔离 headless 组合为 `undefined`：headless base 没有桌面 Host 的 `cuaTools`/`cordisInspect` 服务，`tool-cua` 未挂载、`tool-cordis` 启动警告 `pending (waiting for service: cordisInspect)`；这是无头基础组合与桌面环境的差异，不是 PPTC 预设加载错误。真实桌面 Host 的这两项已在上节官方 ptc 会话实测可用。
+  - `run_module`：`module:'node:path', as:'path'`，程序 `inspect('MODULE_BASENAME', path.basename('D:/Projects/Deepseek_Harness_Workspace/dsh_plugins/dsh-pptc/package.json'))` → `MODULE_BASENAME package.json`，Purpose 行为正常。注：PTC 程序不允许顶层 `return`（首轮探针写成 `return path.basename(...)` 时返回 `Return statement is not allowed here`），与 `run_code` 语法一致，改为 `inspect(...)` 后通过，不是插件缺陷。
+  - `run_server`：实际启动 Node ESM HTTP 服务监听 `127.0.0.1:48761`，返回 `server_id: server-2e8b2ace`、后台任务 `pptc-server-c2d689d2de85452f` 与日志/脚本路径。随后 `run_code` 中 `fetch('http://127.0.0.1:48761/')` 返回 `SERVER_FETCH_STATUS 200 BODY pptc-041-ok`。
+  - `stop_server`：返回 `Stopped server server-2e8b2ace and reclaimed background job pptc-server-c2d689d2de85452f`；随后 `run_code` 再 fetch 返回 `POST_STOP_FETCH stopped ECONNREFUSED`。
+- 回归单测（Node 24.22.3，工作区 `.tmp/unit-temp` 作为 TEMP/TMP）：`node --test --test-isolation=none "tests/*.test.mjs"` → **56/56 通过**。本轮未修改插件代码，HEAD 基线 `17475c7`。
+
+#### 遗留限制（未在真实 PPTC 会话里目视/直测的部分）
+
+- 真实 Host 中新建 PPTC 会话所需的 `session_create` 审批卡，以及 `get_access_token`、CUA `getApp`、`developer_console` 的审批在本会话均未获用户应答（超时取消）；因此无法在真实桌面 GUI 的新 PPTC 会话里直接验证：PPTC preset scope 内 `tools.cua`/`tools.cordis_inspect` 的激活、仅调用 `tools.cua` 的 `run_module` 聚合显示「操作电脑 ×N」、Trajectory 打开后 `cua` 行与 `run_module/run_server` 代码面板的实际观感、R-116 错误摘要与亮暗主题。
+- 已取得的替代证据：真实 Host 的 PPTC 预设已 active 且只有四个直接工具；真实桌面官方 ptc 会话（与 PPTC 共用相同 `tool-cua`/`tool-cordis` 行）内两个 SDK binding 实测成功；真实客户端页面三项 PPTC toolview active 且轨迹补丁对实际编译文件匹配；隔离真实 0.4.1 无头 PPTC 组合跑通四个直接工具与 HTTP 服务全链路。完成最后的 GUI 目视验收需要在已升级实例中由用户新建一个 PPTC 会话并执行一条含 `tools.cua` 与 `run_module`/`run_server` 的探针。

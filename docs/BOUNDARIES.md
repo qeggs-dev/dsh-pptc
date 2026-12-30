@@ -2,7 +2,7 @@
 
 ## 版本与组合
 
-- 本插件当前适配 DSH **0.4.1-alpha.1**（2026-12-30 静态源码对照 + 单测，尚未在该版本实机运行）。它复用 `@deepseek-ai/dsh-tool-registry-ptc` 公开导出的 `PtcToolRegistry` 类及其 `get` / `renderSdk` / `declaredBy` / `include` 行为；0.4.1-alpha.1 的该包源码与上一个运行版 0.4.0-rc.1 相同。此前 0.4.0-alpha.1 / Node 24.22.3 已在 0.3.1 上实机验收，结果见 VERIFICATION.md（更早实机为 0.3.0-rc.4 / 0.2.0）。
+- 本插件当前适配 DSH **0.4.1-alpha.1**（2026-12-30 实机验证真实 Host 的 PPTC 预设注册、客户端 toolview 注册、官方 ptc 的 `tools.cua`/`tools.cordis_inspect`，并以隔离无头 PPTC 组合跑通 run_code/run_module/run_server/stop_server；完整 GUI 目视验证因审批未应答仍遗留，见 VERIFICATION.md）。它复用 `@deepseek-ai/dsh-tool-registry-ptc` 公开导出的 `PtcToolRegistry` 类及其 `get` / `renderSdk` / `declaredBy` / `include` 行为；0.4.1-alpha.1 的该包源码与上一个运行版 0.4.0-rc.1 相同。此前 0.4.0-alpha.1 / Node 24.22.3 已在 0.3.1 上实机验收，结果见 VERIFICATION.md（更早实机为 0.3.0-rc.4 / 0.2.0）。
 - 它**不改写内置 `ptc` 预设**：bundle patch 只 insert 独立的 `preset-pptc` row（preset id `pptc`、显示名 `PPTC`、order 4、自定义可见），其 plugins 是 `@deepseek-ai/dsh-web-app` 0.4.1-alpha.1 的 `presets/ptc.patch.yml` 快照副本，仅把 `tool-registry-ptc` 行换为 `dsh-pptc`（后者的 `include` 委托回内置 `PtcToolRegistry`，所以原生工具仍进入 SDK）。快照含 `progress-updates`、`tool-jobs`、`tool-cua`（`exposedTool: cua`）、只读 `tool-cordis`，保留无 workflow/ralph 及三个顶层 subagent 工具的结构，并同步官方 `tool-plugin-market` 的 `disabled` 条件。**DSH 升级带来的内置 PTC 预设改动不会自动合并进 PPTC 副本**；需要按 [DEVELOPMENT.md](DEVELOPMENT.md) 重新生成 `cordis.patch.yml`。
 - 如果用户或别的 bundle 也定义了 `preset-pptc` / preset id `pptc`，后层覆盖或同名冲突可能影响新增的 PPTC 预设；安装后请确认预设列表同时有 `PTC` 与 `PPTC`，并在新 PPTC 会话出现四个直接工具。官方 `preset-ptc` 的覆盖不会影响 PPTC。
 - 已存在的旧预设会话保留旧插件修订（DSH 的预设修订语义）。**必须新开一个选择 PPTC 的会话**才能看到新工具；原版 PTC 会话仍只有 `run_code`。

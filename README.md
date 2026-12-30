@@ -11,7 +11,7 @@
 
 ## 安装
 
-仓库：<https://github.com/qeggs-dev/dsh-pptc>。本包是 DSH bundle（`@qeggs-dev/dsh-pptc`，`engines.dsh: ^0.4.0-alpha.1`，已覆盖 `0.4.1-alpha.1`；当前预设快照、兼容审计与单测针对 `0.4.1-alpha.1`，此前 0.4.0-alpha.1 实机验收见 [docs/VERIFICATION.md](docs/VERIFICATION.md)）。
+仓库：<https://github.com/qeggs-dev/dsh-pptc>。本包是 DSH bundle（`@qeggs-dev/dsh-pptc`，`engines.dsh: ^0.4.0-alpha.1`，已覆盖 `0.4.1-alpha.1`；当前预设快照、兼容审计与单测针对 `0.4.1-alpha.1`，此前 0.4.0-alpha.1 实机验收见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；0.4.1-alpha.1 的实机回归范围与遗留限制见同一文档）。
 
 1. 用 `plugin_manager` 的 `install_bundle`：`target` 填 `github:qeggs-dev/dsh-pptc`（或本目录 / `dist/` 里的 `.tgz`）。
    也可在 **Plugins → Add plugin** 里选择本目录或打包好的 `.tgz`。
