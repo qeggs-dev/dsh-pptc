@@ -2,7 +2,7 @@
 
 ## PTC 模式里直接可调用的工具
 
--内置 PTC 预设只把 `run_code` 一个入口直接给模型；其余工具都作为 SDK 函数藏在程序里的 `tools.*`。本插件**不改写内置 PTC**，而是注册一个独立的 **PPTC** 预设（Loader row `preset-pptc`、preset id `pptc`、显示名 `PPTC`、order 4），将 DSH 0.4.0-alpha.1 官方 PTC 的插件表复制一份并把工具根换成 `dsh-pptc`。新开一个选择 **PPTC** 预设的会话后，根注册表同时暴露四个直接入口（原版 PTC 仍只有 `run_code`）：
+-内置 PTC 预设只把 `run_code` 一个入口直接给模型；其余工具都作为 SDK 函数藏在程序里的 `tools.*`。本插件**不改写内置 PTC**，而是注册一个独立的 **PPTC** 预设（Loader row `preset-pptc`、preset id `pptc`、显示名 `PPTC`、order 4），将 DSH 0.4.1-alpha.1 官方 PTC 的插件表复制一份并把工具根换成 `dsh-pptc`。新开一个选择 **PPTC** 预设的会话后，根注册表同时暴露四个直接入口（原版 PTC 仍只有 `run_code`）：
 
 | 工具 | 作用 |
 | --- | --- |
@@ -11,7 +11,15 @@
 | `run_server` | 把一段长驻 Node.js 程序注册为后台任务，日志追加到工作区文件 |
 | `stop_server` | 停掉 `run_server` 启动的服务器并回收后台任务 |
 
-它们四个都出现在模型可见的工具 schema 里。其余工具仍只能从 `run_code` / `run_module` 的程序中通过 SDK `tools.<name>(args)` 调用。
+它们四个都出现在模型可见的工具 schema 里。其余工具（包括 0.4.1-alpha.1 的 `cua` 与只读 `cordis_inspect`）仍只能从 `run_code` / `run_module` 的程序中通过 SDK `tools.<name>(args)` 调用。
+
+### DSH 0.4.1-alpha.1：CUA 与只读 Cordis 检查
+
+- 0.4.1-alpha.1 起，原生提供方不再自动给所有 Agent 注册电脑操作；预设必须显式挂载 `@deepseek-ai/dsh-tool-cua`。PPTC 快照按官方 `ptc` 在 `tool-jobs` 后加入 `id: tool-cua`、`name: '@deepseek-ai/dsh-tool-cua'`、`config.exposedTool: cua`。
+- 此配置下 `tool-cua` 注册的是原名 `cua` 的普通 JSON 工具（不是旧的独立 `cua_run_code` 程序）。因为 PPTC 的工具根是复合 PTC 注册表，它不是模型可直调的第五个顶层工具，而是进入 SDK：在 `run_code` 或 `run_module` 里调用 `await tools.cua({ method: 'getCapabilities', ... })`。它走官方 CUA 路由、权限、原生连接和官方 `CuaActionRow` ToolView；本插件没有重写 `cua` 的 ToolView。
+- 活动分类：官方 0.4.1-alpha.1 与 dsh-pptc 的映射一致，`cua → computer → 操作电脑 / Computer use`，传统 `cua_run_code → commands`。因此 `run_module` 只调用两次 `tools.cua` 时聚合标题为「操作电脑 ×2」；`cua` 与 `cua_run_code` 混合调用不共享活动，显示通用「工具调用」。
+- 轨迹识别：`cua` 参数是 JSON（没有 `code` 字段），官方和本插件都**不**把它当 program 行；传统 `cua_run_code` 仍保留在 `isProgramTool` 的官方名单里，补丁只追加 `run_module` / `run_server`。
+- 为保持官方 PTC 快照一致，PPTC 同时加入新版新增的只读 `tool-cordis`（`cordis_inspect`）；它也只经 `tools.cordis_inspect` 作为 SDK 绑定出现。`tool-plugin-market` 的 `disabled` 条件同步为官方值。
 
 三个新工具都要求必填 `description`（英文即可，5–10 词说明本次调用目的）。每个工具结果的第一段会以 `Purpose: <description>` 开头。
 
@@ -34,7 +42,7 @@
 - 官方「轨迹」标签的 `dsh-client-ui-trajectory` 把 program 工具写死为 `run_code` / `cua_run_code`。本插件在客户端启动后（等待 `ctx.modules` 就绪、Trajectory 延迟加载完成且 boot 同步结束后）对它的**内存 factory** 做一次定向源码补丁，不改磁盘上的 DSH 安装文件；`stop_server` 无源码，仍是普通工具行。
 - `run_module`、`run_server` 加入 `isProgramTool` 后，轨迹列表的行摘要按 `run_code` 同一规则显示为工具名 + `description`（不再直接展示原始 JSON 参数）；点开记录进入 Inspector 后出现「代码 / 结果 / Schema / 计时」标签，源码由官方 Shiki `CodeBlock` 渲染并随亮暗主题着色。
 - `run_server` 的 `code` 是 JavaScript ESM，但用 TypeScript grammar 着色（与 `run_code` 同一 Shiki 语法，JS 是 TS 子集）；没有 `code` 的 `run_module`（只加载模块）也可识别为 program 行并显示 description（代码 tab 为空）。
-- 补丁只接受已适配的 `dsh-client-ui-trajectory` 0.4.0-alpha.1 编译文本（与 0.3.0-rc.4 相比这三个匹配字符串未变）；不匹配时跳过并 `console.warn`，原轨迹 UI 不受影响。0.4 的 Trajectory 可能晚于立即加载的 `dsh-pptc` 才就绪；0.3.1 起安装器持续等待到可替换且同步结束（可取消），不再固定 6 秒后放弃。
+- 补丁只接受已适配的 `dsh-client-ui-trajectory` 编译文本：0.4.1-alpha.1 的三个匹配字符串与 0.4.0 系列仍逐字相同（0.4.0-alpha.1 已实机验证；0.4.1-alpha.1 为静态核对）；不匹配时跳过并 `console.warn`，原轨迹 UI 不受影响。Trajectory 可能在 `dsh-pptc` 立即加载后延迟就绪；0.3.1 起安装器持续等待到可替换且同步结束（可取消），不再固定 6 秒后放弃。
 
 ## run_module
 

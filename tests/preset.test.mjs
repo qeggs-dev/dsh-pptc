@@ -20,18 +20,22 @@ test('PPTC preset carries the composite root and a complete PTC plugin list', ()
   assert.ok(!patchText.includes("@deepseek-ai/dsh-tool-registry-ptc"))
 })
 
-test('PPTC preset snapshots the 0.4.0-alpha.1 PTC order and removes workflow/ralph remnants', () => {
+test('PPTC preset snapshots the 0.4.1-alpha.1 PTC order with CUA/Cordis and removes workflow/ralph remnants', () => {
   const expectedTopLevel = [
     'persona', 'progress-updates', 'agent-instructions', 'time-context', 'tool-bash', 'tool-pwsh',
-    'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-schedule', 'skill-filesystem', 'tool-skill',
+    'tool-fs', 'tool-fs-search', 'tool-jobs', 'tool-cua', 'tool-schedule', 'skill-filesystem', 'tool-skill',
     'command-goal', 'tool-goal', 'planning', 'compaction', 'tool-subagent-control', 'tool-subagent',
-    'tool-subagent-fork', 'tool-ask-user', 'tool-todo', 'tool-web', 'dsh-pptc', 'present', 'tool-document',
+    'tool-subagent-fork', 'tool-ask-user', 'tool-todo', 'tool-web', 'dsh-pptc', 'tool-cordis', 'present', 'tool-document',
     'tool-plugin-manager', 'tool-plugin-market',
   ]
   const pluginBlock = patchText.slice(patchText.indexOf('        plugins:\n'))
   const topLevel = [...pluginBlock.matchAll(/^          - id: ([a-z0-9-]+)\s*$/gm)].map(match => match[1])
   assert.deepEqual(topLevel, expectedTopLevel)
   assert.ok(patchText.includes("          - id: progress-updates\n            name: '@deepseek-ai/dsh-progress-updates'"))
+  assert.ok(patchText.includes("          - id: tool-jobs\n            name: '@deepseek-ai/dsh-tool-jobs'\n          - id: tool-cua\n            name: '@deepseek-ai/dsh-tool-cua'\n            config:\n              exposedTool: cua\n          - id: tool-schedule"))
+  assert.ok(patchText.includes("          - id: dsh-pptc\n            name: '@qeggs-dev/dsh-pptc'\n          - id: tool-cordis\n            name: '@deepseek-ai/dsh-tool-cordis'\n          - id: present"))
+  assert.ok(patchText.includes("          - id: tool-plugin-market\n            name: '@deepseek-ai/dsh-plugin-market/tools'\n            disabled: !!js \"!ctx.get('profileContext')\""))
+  assert.equal(patchText.includes("disabled: true"), false)
   for (const retired of [
     '@deepseek-ai/dsh-workflow-ptc', '@deepseek-ai/dsh-workflow', '@deepseek-ai/dsh-tool-workflow',
     '@deepseek-ai/dsh-tool-ralph', '@deepseek-ai/dsh-client-ui-workflow-run',

@@ -34,6 +34,29 @@ test('composite root refuses duplicate entry names', () => {
   assert.throws(() => createCompositeRoot({ registry: { include() {} }, entries: [entry('x'), entry('x')] }), /duplicate root entry/)
 })
 
+test('0.4.1 tool-cua and tool-cordis registrations stay SDK bindings under the composite root', () => {
+  const rawTools = [
+    { name: 'cua', description: 'Inspect and operate desktop applications' },
+    { name: 'cordis_inspect', description: 'Inspect runtime APIs' },
+  ]
+  let included = null
+  let disposed = false
+  const registry = { include(source) { included = source; return () => { disposed = true } } }
+  const entries = ['run_code', 'run_module', 'run_server', 'stop_server'].map(entry)
+  const root = createCompositeRoot({ registry, entries })
+  // ToolsService.setRoot() calls root.include() with the scope's ctx.tools registrations.
+  const scopeRegistrations = { get(name) { return rawTools.find(tool => tool.name === name) }, getAll() { return rawTools } }
+  const undo = root.include(scopeRegistrations)
+  assert.equal(included, scopeRegistrations)
+  assert.deepEqual(included.getAll().map(tool => tool.name), ['cua', 'cordis_inspect'])
+  assert.equal(included.get('cua').description, 'Inspect and operate desktop applications')
+  assert.equal(root.get('cua'), undefined)
+  assert.equal(root.get('cordis_inspect'), undefined)
+  assert.deepEqual(root.getAll().map(tool => tool.name), ['run_code', 'run_module', 'run_server', 'stop_server'])
+  undo()
+  assert.equal(disposed, true)
+})
+
 test('mountPptcRoot installs the root and both PTC prompt sections', () => {
   const events = []
   const sections = []

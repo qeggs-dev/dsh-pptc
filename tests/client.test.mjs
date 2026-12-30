@@ -197,6 +197,24 @@ test('0.4 activity map copies the shipped map and drops the retired workflow/ral
   assert.equal(mod.__test.MESSAGES.en['activity.workflows'], undefined)
 })
 
+test('0.4.1 CUA naming: raw cua maps to computer activity while legacy cua_run_code stays commands', () => {
+  const { mod, react } = loadClient()
+  const activities = mod.__test.TOOL_ACTIVITIES
+  assert.equal(activities.cua, 'computer')
+  assert.equal(activities.cua_run_code, 'commands')
+  assert.equal(mod.__test.MESSAGES.zh['activity.computer'], '操作电脑')
+  assert.equal(mod.__test.MESSAGES.en['activity.computer'], 'Computer use')
+  assert.equal(mod.__test.sharedSubCallActivity([{ name: 'cua' }, { name: 'cua' }]), 'computer')
+  assert.equal(mod.__test.sharedSubCallActivity([{ name: 'cua' }, { name: 'cua_run_code' }]), undefined)
+  const args = { module: 'node:path', description: 'Use CUA inside a persistent module', code: 'await tools.cua({method:"getCapabilities"}); await tools.cua({method:"getCapabilities"})' }
+  const b = block({ call: { name: 'run_module', argsRaw: JSON.stringify(args) }, subCalls: [{ callId: 'cua-1', name: 'cua' }, { callId: 'cua-2', name: 'cua' }] })
+  const zh = render(react, mod.__test.PptcToolView, commonProps({ block: b, t: key => mod.__test.MESSAGES.zh[key] ?? key }))
+  assert.equal(zh.props['data-activity'], 'computer')
+  assert.match(textOf(zh), /操作电脑/)
+  assert.match(textOf(zh), /×2/)
+  assert.equal(textOf(zh).includes('cua_run_code'), false)
+})
+
 test('run_module expanded view shows module metadata, code block and output', () => {
   const { mod, react } = loadClient()
   const args = { module: 'node:path', description: 'Load path for expanded UI test', code: 'inspect(1 + 1)' }
@@ -381,7 +399,7 @@ test('trajectory program patch extends the shipped isProgramTool/codeProgram sou
   const q = String.fromCharCode(96)
   const source = [
     'function isProgramTool(name){return name===' + q + 'run_code' + q + '||name===' + q + 'cua_run_code' + q + '}',
-    'function codeProgram(cell){const args=parseRecord(cell.inputDetail);if(typeof args?.code!==' + q + 'string' + q + ')return void 0;return {language:recordedLanguage(cell.schemaDetail)}}',
+    'function codeProgram(cell){const args=parseRecord(cell.inputDetail);if(typeof args?.code!==' + q + 'string' + q + ')return void 0;return {rawInput:cell.inputDetail,source:args.code,description:typeof args.description===' + q + 'string' + q + '?args.description:' + q + q + ',language:recordedLanguage(cell.schemaDetail)}}',
   ].join('')
   const patched = mod.__test.patchTrajectoryProgramFactory(source)
   assert.ok(patched !== null)
@@ -390,6 +408,15 @@ test('trajectory program patch extends the shipped isProgramTool/codeProgram sou
   assert.ok(patched.includes('args.code=' + q + q))
   assert.ok(patched.includes('cell.toolName===' + q + 'run_server' + q + '?' + q + 'typescript' + q))
   assert.ok(!patched.includes('function isProgramTool(name){return name===' + q + 'run_code' + q + '||name===' + q + 'cua_run_code' + q + '}'))
+  const api = new Function('recordedLanguage', 'parseRecord', patched + '\nreturn { isProgramTool, codeProgram }')(() => 'typescript', value => JSON.parse(value))
+  for (const name of ['run_code', 'cua_run_code', 'run_module', 'run_server']) assert.equal(api.isProgramTool(name), true, name)
+  for (const name of ['cua', 'stop_server', 'cordis_inspect', 'read']) assert.equal(api.isProgramTool(name), false, name)
+  assert.equal(api.codeProgram({ kind: 'tool', toolName: 'cua', inputDetail: JSON.stringify({ method: 'getCapabilities' }), schemaDetail: undefined }), undefined)
+  const legacy = api.codeProgram({ kind: 'tool', toolName: 'cua_run_code', inputDetail: JSON.stringify({ code: 'inspect(1)', description: 'Legacy CUA program' }), schemaDetail: undefined })
+  assert.ok(legacy !== undefined)
+  assert.equal(legacy.source, 'inspect(1)')
+  assert.equal(legacy.description, 'Legacy CUA program')
+  assert.equal(legacy.language, 'typescript')
   assert.equal(mod.__test.patchTrajectoryProgramFactory('not the supported build'), null)
   assert.equal(mod.__test.patchTrajectoryProgramFactory(patched), null)
 })

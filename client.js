@@ -505,6 +505,9 @@ window.__ModuleLoader__.load({
      */
     function patchTrajectoryProgramFactory(source) {
       if (typeof source !== 'string') return null
+      // Agent Mode CUA (`cua`, i.e. `tools.cua` inside PPTC) is a raw JSON tool with an
+      // official action-row ToolView, not a JavaScript program. Keep the shipped
+      // `cua_run_code` recognition for legacy programs and add only PPTC's own program tools.
       const oldProgram = 'function isProgramTool(name){return name===\`run_code\`||name===\`cua_run_code\`}'
       const newProgram = 'function isProgramTool(name){return name===\`run_code\`||name===\`cua_run_code\`||name===\`run_module\`||name===\`run_server\`}'
       const oldGuard = 'const args=parseRecord(cell.inputDetail);if(typeof args?.code!==\`string\`)return void 0;'

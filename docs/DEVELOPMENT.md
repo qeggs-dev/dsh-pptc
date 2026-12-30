@@ -15,7 +15,7 @@
 | `client.js` | 浏览器半：向 `tool.call.toolview` 注册三个 keyed view，显示可展开源码/输出/服务器元数据，并收起折叠态子调用 |
 | `lib/purpose.js` | `finalizeContent` 助手：给每次结果补 `Purpose: <description>` |
 | `lib/dsh-modules.js` | 从 `DSH_INSTALL_DIR` / `resourcesPath/app.asar` 锚点用 `createRequire` 解析 `@deepseek-ai/*`，`import(file URL)` |
-| `cordis.patch.yml` | bundle patch：insert 独立 `preset-pptc`（preset id `pptc`、name `PPTC`、order 4）；其 plugins 是官方 0.4.0-alpha.1 `ptc` 的快照副本，只把 `tool-registry-ptc` 换成 `dsh-pptc`；**不覆盖内置 `preset-ptc`** |
+| `cordis.patch.yml` | bundle patch：insert 独立 `preset-pptc`（preset id `pptc`、name `PPTC`、order 4）；其 plugins 是官方 0.4.1-alpha.1 `ptc` 的快照副本（含 `tool-cua: exposedTool cua` 与只读 `tool-cordis`），只把 `tool-registry-ptc` 换成 `dsh-pptc`；**不覆盖内置 `preset-ptc`** |
 | `tests/*.test.mjs` | 合成数据 / 临时目录的 node:test 单测 |
 
 ## 为什么是「复合 PTC 根」
@@ -83,7 +83,7 @@ DSH 0.3/0.4 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegis
 
 `<DSH 安装>/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml`
 
-维护方式（DSH 0.4.0-alpha.1 时；用 `yaml` 解析官方文件确认与原版列表相等后再写回）：
+维护方式（DSH 0.4.1-alpha.1 时；用 `yaml` 解析官方文件确认与原版列表相等后再写回）：
 
 1. 保留官方 `ptc.patch.yml` 中 `config.plugins` 的完整列表与顺序（含 `!!js` 表达式、空白/段落文本）；
 2. 只把 `          - id: tool-registry-ptc` / `            name: '@deepseek-ai/dsh-tool-registry-ptc'` 两行替换成 `          - id: dsh-pptc` / `            name: '@qeggs-dev/dsh-pptc'`；
@@ -92,7 +92,9 @@ DSH 0.3/0.4 的 `ToolsService` 每个 scope 只允许一个 root；`PtcToolRegis
 
 0.4.0-alpha.1 的官方列表相对 0.3.0-rc.4：在 `persona` 后新增 `progress-updates`；删除 `delegation` 组及其 `workflowEngine` isolate，把 `tool-subagent-control`、`tool-subagent`、`tool-subagent-fork` 提到顶层，并删掉 `workflow-ptc`、`tool-workflow` 两行（workflow/ralph 工具已从 DSH 移除，委派用 subagent）。
 
-回归测试 `tests/preset.test.mjs` 断言：patch 没有 `preset-ptc` override、`preset-pptc` 是顶层 insert、包含 `id: dsh-pptc` 根且不含 `tool-registry-ptc`，并锁定 0.4.0-alpha.1 的顶层插件顺序与无 workflow/ralph 残留。
+0.4.1-alpha.1 的官方 `ptc` 相对上一个运行版 0.4.0-rc.1：在 `tool-jobs` 后新增 `tool-cua`（`@deepseek-ai/dsh-tool-cua`，`config.exposedTool: cua`，在 `tool-schedule` 前）；根之后新增只读 `tool-cordis`（`@deepseek-ai/dsh-tool-cordis`，当前只注册 `cordis_inspect`）；`tool-plugin-market` 的 `disabled` 由 `true` 改为 `!!js "!ctx.get('profileContext')"`。0.4.1-alpha.1 不再自动给每个 Agent 注册 CUA；`exposedTool: cua` 注册原始 JSON 工具 `cua`，在 PPTC 中只是 `tools.cua` SDK 绑定，由 `ToolsService.setRoot` → 复合根 `include` → `PtcToolRegistry.include(bindingEntries)` 暴露并路由。PPTC 必须保留自身作为唯一 root（不再添加 `tool-registry-ptc`），但同步加入新增的 `tool-cua` 与 `tool-cordis`。
+
+回归测试 `tests/preset.test.mjs` 断言：patch 没有 `preset-ptc` override、`preset-pptc` 是顶层 insert、包含 `id: dsh-pptc` 根且不含 `tool-registry-ptc`，并锁定 0.4.1-alpha.1 的顶层插件顺序、`tool-cua` 的 `exposedTool: cua` 配置、`tool-cordis`、`tool-plugin-market` 的官方 disabled 表达式与无 workflow/ralph 残留。
 
 ## 测试
 
@@ -102,7 +104,7 @@ node --test --test-isolation=none "tests/*.test.mjs"
 
 单测全部使用 `os.tmpdir()` 临时工作区和合成对象（`tests/helpers.mjs` 的 FakeShell / FakeJobs / FakeHandle），不读写真实用户工作区，也不加载真实 DSH profile。
 
-覆盖点：复合 root 与 prompt section；module 别名派生 / 校验 / 程序生成；模块解析（内置、路径、URL、npm、bare）；`run_module` schema 合并、参数转发、projectContent、Purpose、presentationMeta；server 路径/引号/命令；`run_server` 的 spawn/注册/失败清理/owner fence；`stop_server` 的 kill/wait/remove；自然退出；manager disposal；客户端 toolview 注册、折叠/展开、日志打开与错误态。
+覆盖点：复合 root 与 prompt section，含新增 raw `cua` / `cordis_inspect` 只经 `include` 作为 SDK 绑定、不成为第五个顶层入口；module 别名派生 / 校验 / 程序生成；模块解析（内置、路径、URL、npm、bare）；`run_module` schema 合并、参数转发、projectContent、Purpose、presentationMeta；server 路径/引号/命令；`run_server` 的 spawn/注册/失败清理/owner fence；`stop_server` 的 kill/wait/remove；自然退出；manager disposal；客户端 toolview 注册、折叠/展开、日志打开、错误态，CUA 命名（`cua → computer` 聚合标题与 `cua_run_code` 保留为 legacy program / commands）、轨迹补丁延迟安装与描述摘要回归。
 
 ## 新增文件时的同步要求
 

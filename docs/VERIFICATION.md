@@ -8,7 +8,7 @@
 node --test --test-isolation=none "tests/*.test.mjs"
 ```
 
-预期：**54** 项全部通过（其中 14 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta、客户端 toolview、语法高亮、子工具活动标题与轨迹 factory 补丁及延迟安装、description 单行化/500 字符上限/本地化回退；另含 0.4.0-alpha.1 PPTC 快照与 activity 映射回归（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
+预期：**56** 项全部通过（其中 15 项是 node:vm 客户端 toolview 测试）。覆盖复合 root、`run_module`、模块解析、`run_server` / `stop_server`、后续回收、Purpose 行、presentationMeta、客户端 toolview、语法高亮、子工具活动标题与轨迹 factory 补丁及延迟安装、description 单行化/500 字符上限/本地化回退；另含 0.4.1-alpha.1 PPTC 快照（`tool-cua`/`tool-cordis`）、CUA 活动与兼容回归（见 [DEVELOPMENT.md](DEVELOPMENT.md#测试)）。
 
 ## 2. 安装后检查
 
@@ -124,3 +124,37 @@ run_server({
 - **Trajectory 补丁错过延迟加载（0.3.0 失败 → 0.3.1 通过）**：实机首次打开轨迹页，`run_module` 行仍显示 `工具，run_module {"module":"node:path","code":…}` 原始 JSON，且没有程序 Inspector。根因：`dsh-pptc` 是立即加载客户端，旧 `installTrajectoryProgramPatch` 只在启动后最多轮询 120×50ms=6 秒；0.4.0-alpha.1 的 Trajectory 是延迟加载的，启动阶段等不到 `loadCache/managed` 就放弃了。0.3.1 改为持续每 100ms 检查 `isCancelled`，待 Trajectory 的 factory/loadCache/managed 可用且 `state.syncing === false` 后热替换，插件卸载/effect 清理时取消等待；不匹配未知编译文本仍返回 null 并仅 warn。用 `ui_restart` 后重新打开轨迹页、执行上面两个程序工具探针，复验通过（见上条）。
 - **自动化回归**：`tests/client.test.mjs` 现在 14 项；新增/改写测试覆盖三种工具的空格折叠、500 字符上限、中英本地化回退、失败态保留 description/错误样式且原始错误只在展开输出；以及 Trajectory 模块延迟超过旧 120 次预算后才就绪仍安装成功、取消时停止轮询。全量 `node --test --test-isolation=none "tests/*.test.mjs"` 在工作区临时目录（`TEMP/TMP=.tmp/unit-temp`）下 **54/54 通过**。注：本机验收时默认 `os.tmpdir()` 的共享父目录 `D:\Deepseek_Harness_Temp` 出现 `lstat EPERM`（仅既有的裸包解析测试受影响），改用工作区内临时目录后全量通过；与本次 client.js 改动无关。
 - **版本/分发**：版本 `0.3.1`，`engines.dsh: ^0.4.0-alpha.1`。`packaging/build.ps1` 重建 `dist/dsh-pptc-0.3.1.tgz` 与 `dist/dsh-pptc-skill-0.3.1.zip`（大小与 sha256 记录在发布交接说明；`dist/` 不提交 git）。
+
+
+### 2026-12-30 DSH 0.4.1-alpha.1 适配（0.4.0，静态源码对照 + 单测，未实机）
+
+本轮收到 0.4.1-alpha.1（commit `dbc578bf0c`）适配通知。实际运行仍是 0.4.0-rc.1（报告当前 `ffc697bec9`，`dsh_self_info` 确认 0.4.0-rc.1 / Node 24.22.3）；按要求**没有重启 DSH、没有修改 profile**。以下不是 0.4.1-alpha.1 实机结果，实机待验点列在末尾。
+
+#### 官方对照与预设更新
+
+- 将候选 0.4.1-alpha.1 asar 中 `@deepseek-ai/dsh-web-app/presets/ptc.patch.yml` 与实际运行的 0.4.0-rc.1 官方 `ptc`、当前 `cordis.patch.yml` 逐块对比：当前 PPTC 的 plugins 在把 `dsh-pptc` 反向替换为 `tool-registry-ptc` 后与旧官方逐字相等；新官方只新增 `tool-cua`（`tool-jobs` 后、`tool-schedule` 前，`@deepseek-ai/dsh-tool-cua`，`config.exposedTool: cua`）、新增只读 `tool-cordis`（根之后），并把 `tool-plugin-market` 的 `disabled` 改为 `!!js "!ctx.get('profileContext')"`。
+- 0.4.1-alpha.1 的 `preset-pptc.plugins` 已重新同步为官方 0.4.1-alpha.1 的 29 项快照：仅将 `tool-registry-ptc` 两行换为 `dsh-pptc` / `@qeggs-dev/dsh-pptc`，其余与官方新文件逐字相等（脚本断言通过）。因此加入 `tool-cua`（`exposedTool: cua`）、`tool-cordis`，同步 market 行；`order:4`、`id:pptc`、显示名 `PPTC` 保持自定义可见。`engines.dsh: ^0.4.0-alpha.1` 未改，按官方通知它已覆盖 0.4.1-alpha.1。
+- **`tool-registry-ptc` 缺失是有意的必要替换**：官方包源码 `src/index.ts` 在 0.4.0-rc.1 与 0.4.1-alpha.1 哈希一致；`ToolsService.setRoot` 每 scope 只允许一个 root，并把 scope registrations 经 `registry.include(this.registrations)` 绑定。`dsh-pptc` 的复合 root 提供 4 个直接入口并把这个 include 委托给内部 `PtcToolRegistry`；若再加官方 root 会成为第二个 root/入口，破坏 PPTC。
+- **`tool-cordis` 不是此前刻意去掉的**：历史/旧官方都没有该行，PPTC 的旧快照本来与旧官方完全一致，仓库和记忆也无“去 Creator”约定；新官方新增的是只读 Host/Client API 发现工具 `cordis_inspect`，本快照已随官方加入。它与其他原生工具一样经 scope registrations → 复合根 include → `PtcToolRegistry` 成为 `tools.cordis_inspect`，不会新增第五个直接入口。
+- `tool-cua` 源码核对：0.4.1 `dsh-tool-cua` 的 `exposedTool:'cua'` 分支调用 `ctx.cuaTools.mount(scope,'cua')` → `register(scope,tool)`，tool 的 `name:'cua'`；不同于默认 `cua_run_code` 分支挂私有 PTC program。因此在 PPTC 中它是普通 JSON 工具、只作为 `tools.cua` SDK 绑定，由官方 CUA 路由/权限/连接执行。
+
+#### 客户端 CUA 兼容审计
+
+- 官方 0.4.1 `@deepseek-ai/dsh-client-ui-tool` 的 `sub-call-activity.ts` 中 `TOOL_ACTIVITIES` 100 键与 dsh-pptc `client.js` 逐键相等：`cua → computer`、`cua_run_code → commands`；官方 `tool.activity.computer` 中文/英文仍是「操作电脑 / Computer use」。`run_module` 仅调用 `tools.cua` 时 `sharedSubCallActivity` 返回 `computer`，聚合标题为操作电脑且多个加 `×N`；与 `cua_run_code` 混合则退回「工具调用」。
+- 原始 `cua` 的独立 ToolView 由 `@deepseek-ai/dsh-cua/src/client/actions/register.ts` 以 keyed `tool.call.toolview` key `cua` → `CuaActionRow` 注册；PPTC 只给三个自有工具注册 View，不覆盖 `cua`。`cua` 不加入 `isProgramTool`：它没有 `code` 源程序，加入会让 `codeProgram` 错判/无代码源；`cua_run_code` 作为旧模式 program 保留官方识别。
+- 官方 0.4.1 `dsh-client-ui-trajectory/lib/client.js` 的三个补丁锚点（`isProgramTool` 含 `run_code`/`cua_run_code`、`codeProgram` 的 `typeof args?.code` 守卫、`language:recordedLanguage(cell.schemaDetail)`）仍逐字存在。补丁只追加 `run_module`/`run_server`，保持 `cua_run_code`，原始 `cua` 返回非 program；`client.js` 只补了说明注释，无行为改动。
+- `dsh-client-ui-tool` 0.4.1 的改动集中在自动审核/恢复状态/批注等，`useDisclosure`、`block`、`inspect`、`openFile` 等 PPTC 使用的 slot props 仍存在；`dsh-client-modules` 仅生命周期判定等小改，补丁依赖的 `factories/loadCache/entries.managed/state/reload/index` 仍在（`system.ts` 哈希相同）；`dsh-tool-registry-ptc` 与 `dsh-tools` 的源码行为未变。
+
+#### 单测与产物
+
+- `tests/preset.test.mjs` 锁定 29 项顺序、`tool-cua` 在 jobs/schedule 之间且 `exposedTool:cua`、`tool-cordis` 在根后、market 官方条件；`tests/client.test.mjs` 新增 0.4.1 CUA 用例（map、中英标题、computer 聚合、混合不聚合、渲染 ×2），轨迹补丁测试实际执行 patched `isProgramTool/codeProgram`，验证 `cua` 非 program、`cua_run_code` 仍为 program；`tests/composite-root.test.mjs` 验证 `cua`/`cordis_inspect` 经 include 成为 binding 而 root 仍只有四个入口。
+- `node --test --test-isolation=none "tests/*.test.mjs"`（工作区 `.tmp/unit-temp` 作为 TEMP/TMP）→ **56/56 通过**（其中 15 项 node:vm 客户端测试）。此前的 DSH 0.4.0-alpha.1 实机 PASS 记录保留；本轮没有 0.4.1-alpha.1 实机结论。
+- 版本升至 `0.4.0`，`engines.dsh: ^0.4.0-alpha.1` 保持；`packaging/build.ps1` 重建 `dist/dsh-pptc-0.4.0.tgz` 与 `dist/dsh-pptc-skill-0.4.0.zip`（大小与哈希记录在交付回报；`dist/` 不提交 git）。
+
+#### 需在 0.4.1-alpha.1 实机回归
+
+- 升级并重启后 `list_agent_presets` 仍列出独立可见的 `PPTC`（4 tools），原版 `ptc` 与其它预设按 DSH 新规则可见性正常。
+- 在 PPTC 会话的模型工具表仍只有 `run_code/run_module/run_server/stop_server` 四个直接工具；`run_code` 内 `typeof tools.cua === 'function'`，用无副作用 `tools.cua({method:'getCapabilities'})` 能路由并返回能力（真操作需官方权限）；`run_module` 内也可用 `tools.cua`。
+- UI/Trajectory：仅调用 `tools.cua` 的 `run_module` 显示「操作电脑 ×2」且原始 cua 子行走官方 CuaActionRow；`cua` 不被当作程序行；旧 `cua_run_code` 的 program 识别仍在（如可从传统模式/历史记录观察），PPTC 三个自研 ToolView 及延迟安装的 Trajectory 补丁继续生效。
+- 官方新增只读 `tool-cordis`：PPTC 程序内 `tools.cordis_inspect` 可用且仍只读，主模型直调仍只有四个入口；不出现第五个顶层工具。
+- 回归 `run_module` 共享别名、`run_server/stop_server` 回收与日志、日志文件预览、R-116 摘要、CUA 新行中文 UI 与亮暗主题；如未来工具命名再变需重跑静态锚点对比。
